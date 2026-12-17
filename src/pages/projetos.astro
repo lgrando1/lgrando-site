@@ -1,0 +1,59 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import ProjectCard from '../components/ProjectCard.astro';
+import { projetos } from '../data/projetos';
+---
+
+<BaseLayout title="Projetos & Ensino | Leonardo Grando">
+  <section class="space-y-6">
+    <div class="space-y-2">
+      <h1 class="text-3xl font-bold tracking-tight text-white">
+        Projetos e Disciplinas
+      </h1>
+      <p class="text-slate-400">
+        Filtro dinâmico servido em fragmentos HTML estáticos via HTMX.
+      </p>
+    </div>
+
+    <div class="flex flex-wrap gap-2">
+      <button
+        type="button"
+        hx-get="/partials/todos/"
+        hx-target="#lista-projetos"
+        hx-swap="innerHTML"
+        class="cursor-pointer rounded-lg border border-slate-700 bg-slate-900 px-4 py-2 text-sm text-slate-200 hover:border-emerald-500 hover:text-emerald-400"
+      >
+        Todos
+      </button>
+      <button
+        type="button"
+        hx-get="/partials/pesquisa/"
+        hx-target="#lista-projetos"
+        hx-swap="innerHTML"
+        class="cursor-pointer rounded-lg border border-slate-700 bg-slate-900 px-4 py-2 text-sm text-slate-200 hover:border-cyan-500 hover:text-cyan-400"
+      >
+        Pesquisa
+      </button>
+      <button
+        type="button"
+        hx-get="/partials/ensino/"
+        hx-target="#lista-projetos"
+        hx-swap="innerHTML"
+        class="cursor-pointer rounded-lg border border-slate-700 bg-slate-900 px-4 py-2 text-sm text-slate-200 hover:border-emerald-500 hover:text-emerald-400"
+      >
+        Ensino
+      </button>
+    </div>
+
+    <div id="lista-projetos" class="grid gap-4 md:grid-cols-2">
+      {projetos.map((item) => (
+        <ProjectCard
+          titulo={item.titulo}
+          descricao={item.descricao}
+          categoria={item.categoria}
+          tag={item.tag}
+        />
+      ))}
+    </div>
+  </section>
+</BaseLayout>

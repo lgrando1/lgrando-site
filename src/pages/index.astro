@@ -1,16 +1,18 @@
 ---
+import BaseLayout from '../layouts/BaseLayout.astro';
 ---
 
-<html lang="en">
-	<head>
-		<meta charset="utf-8" />
-		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-		<link rel="icon" href="/favicon.ico" />
-		<meta name="viewport" content="width=device-width" />
-		<meta name="generator" content={Astro.generator} />
-		<title>Astro</title>
-	</head>
-	<body>
-		<h1>Astro</h1>
-	</body>
-</html>
+<BaseLayout>
+  <section class="space-y-4">
+    <span class="inline-block rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 font-mono text-xs text-emerald-400">
+      Em construção · Astro + Tailwind + HTMX
+    </span>
+    <h1 class="text-4xl font-bold tracking-tight text-white">
+      Prof. Dr. Leonardo Grando
+    </h1>
+    <p class="max-w-2xl text-lg text-slate-400">
+      Docência em Engenharia de Computação, pesquisa em Simulação Baseada em Agentes,
+      Sistemas Complexos, Redes 5G e Sistemas Embarcados.
+    </p>
+  </section>
+</BaseLayout>
