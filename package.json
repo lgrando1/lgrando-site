@@ -16,5 +16,8 @@
     "astro": "^7.5.2",
     "htmx.org": "^2.0.11",
     "tailwindcss": "^4.3.5"
+  },
+  "devDependencies": {
+    "wrangler": "^4.176.0"
   }
 }
