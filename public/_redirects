@@ -1,32 +1,55 @@
 # Static redirect rules MUST appear before dynamic (:slug) rules
 
-# Legacy post slug redirects (WebsiteOCT2022 & stellar-atlas)
+# Legacy post slug redirects (with and without trailing slash)
 /post/gpages/ /post/ghpages/ 301
+/post/gpages /post/ghpages/ 301
 /post/4waysllms/ /post/waysllms/ 301
+/post/4waysllms /post/waysllms/ 301
 /post/logic1/ /post/logica-programacao-python-parte-1/ 301
+/post/logic1 /post/logica-programacao-python-parte-1/ 301
 /post/2025-04-03-Basicopython/ /post/logica-programacao-python-parte-1/ 301
+/post/2025-04-03-Basicopython /post/logica-programacao-python-parte-1/ 301
 /post/2025-01-03-recursostcc/ /post/ferramentas-tcc/ 301
+/post/2025-01-03-recursostcc /post/ferramentas-tcc/ 301
 /post/hackeando-a-fisiologia-construindo-um-health-tracker-com-python-e-ia/ /post/leotracker/ 301
+/post/hackeando-a-fisiologia-construindo-um-health-tracker-com-python-e-ia /post/leotracker/ 301
 /post/hackeando-a-fisiologia-construindo-um-health-tracker-com-python-ia-e-vibe-coding/ /post/leotracker/ 301
+/post/hackeando-a-fisiologia-construindo-um-health-tracker-com-python-ia-e-vibe-coding /post/leotracker/ 301
 
-# Legacy talk slug redirects (WebsiteOCT2022 old slugs & stellar-atlas folder slugs)
+# Legacy talk slug redirects (with and without trailing slash)
 /talk/12-congreso-internacional-de-investigacion/ /talk/12-congreso-internacional-de-investigacion-uvm/ 301
+/talk/12-congreso-internacional-de-investigacion /talk/12-congreso-internacional-de-investigacion-uvm/ 301
 /talk/panel-discussion-uvm/ /talk/12-congreso-internacional-de-investigacion-uvm/ 301
+/talk/panel-discussion-uvm /talk/12-congreso-internacional-de-investigacion-uvm/ 301
 /talk/uwm-mexico/ /talk/12-congreso-internacional-de-investigacion-uvm/ 301
+/talk/uwm-mexico /talk/12-congreso-internacional-de-investigacion-uvm/ 301
 /talk/analise-de-consumo-de-bateria-de-dispositivos-usados-em-iot-internet-das-coisas/ /talk/xv-workshop-da-pos-graduacao-da-faculdade-de-tecnologia-unicamp/ 301
+/talk/analise-de-consumo-de-bateria-de-dispositivos-usados-em-iot-internet-das-coisas /talk/xv-workshop-da-pos-graduacao-da-faculdade-de-tecnologia-unicamp/ 301
 /talk/xv-ft-unicamp-workshop/ /talk/xv-workshop-da-pos-graduacao-da-faculdade-de-tecnologia-unicamp/ 301
+/talk/xv-ft-unicamp-workshop /talk/xv-workshop-da-pos-graduacao-da-faculdade-de-tecnologia-unicamp/ 301
 /talk/workshoppos2024/ /talk/xv-workshop-da-pos-graduacao-da-faculdade-de-tecnologia-unicamp/ 301
+/talk/workshoppos2024 /talk/xv-workshop-da-pos-graduacao-da-faculdade-de-tecnologia-unicamp/ 301
 /talk/ieemcom20/ /talk/ieemcon-2020/ 301
+/talk/ieemcom20 /talk/ieemcon-2020/ 301
 /talk/wsc23/ /talk/wsc-2023/ 301
+/talk/wsc23 /talk/wsc-2023/ 301
 /talk/wsc24/ /talk/wsc-2024/ 301
+/talk/wsc24 /talk/wsc-2024/ 301
 /talk/wsc25/ /talk/wsc-2025/ 301
+/talk/wsc25 /talk/wsc-2025/ 301
 
 # Section-level redirects (static)
 /projetos/ /publications/ 301
+/projetos /publications/ 301
 /publication/ /publications/ 301
+/publication /publications/ 301
 /events/ /event/ 301
+/events /event/ 301
 /talk/ /event/ 301
+/talk /event/ 301
 
 # Dynamic legacy route redirects
 /publication/:slug/ /publications/:slug/ 301
+/publication/:slug /publications/:slug/ 301
 /event/:slug/ /talk/:slug/ 301
+/event/:slug /talk/:slug/ 301
