@@ -1,0 +1,72 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PublicationItem from '../../components/PublicationItem.astro';
+
+const publications = (await getCollection('publications')).sort(
+  (a, b) => b.data.date.getTime() - a.data.date.getTime(),
+);
+
+const counts = {
+  all: publications.length,
+  journal: publications.filter((p) => p.data.type === 'journal').length,
+  conference: publications.filter((p) => p.data.type === 'conference').length,
+  preprint: publications.filter((p) => p.data.type === 'preprint').length,
+  thesis: publications.filter((p) => p.data.type === 'thesis').length,
+};
+
+const filters = [
+  { key: 'all', label: `All (${counts.all})` },
+  { key: 'journal', label: `Journal (${counts.journal})` },
+  { key: 'conference', label: `Conference (${counts.conference})` },
+  { key: 'preprint', label: `Preprint (${counts.preprint})` },
+  { key: 'thesis', label: `Thesis (${counts.thesis})` },
+];
+---
+
+<BaseLayout
+  title="Publications"
+  description="Peer-reviewed journal articles, conference papers, preprints, and academic theses by Dr. Leonardo Grando."
+  currentPath="/publications/"
+>
+  <header class="border-b border-linha pb-5">
+    <p class="font-mono text-[11px] uppercase tracking-[0.12em] text-terracota">
+      Academic Record
+    </p>
+    <h1 class="mt-1 font-display text-3xl font-semibold text-tinta">Publications</h1>
+    <p class="mt-2 max-w-2xl text-tinta-suave">
+      Journal articles, international conference proceedings, arXiv preprints, and theses on
+      agent-based simulation, UAV battery recharging, and complex systems.
+    </p>
+  </header>
+
+  <div
+    role="toolbar"
+    aria-label="Filter publications by type"
+    class="mt-5 flex flex-wrap gap-2 border-b border-linha pb-5"
+    data-filter-group="publications"
+  >
+    {filters.map((f, idx) => (
+      <button
+        type="button"
+        hx-get={`/partials/publications/${f.key}/`}
+        hx-target="#publications-list"
+        hx-swap="innerHTML"
+        data-filter-btn
+        aria-pressed={idx === 0 ? 'true' : 'false'}
+        class:list={[
+          'cursor-pointer rounded-none border px-3 py-1.5 font-mono text-xs uppercase tracking-[0.06em] transition-colors',
+          idx === 0
+            ? 'border-tinta bg-tinta text-papel'
+            : 'border-linha bg-papel-ficha text-tinta hover:border-caneta hover:text-caneta',
+        ]}
+      >
+        {f.label}
+      </button>
+    ))}
+  </div>
+
+  <section id="publications-list" class="mt-6" aria-live="polite">
+    {publications.map((entry) => <PublicationItem entry={entry} />)}
+  </section>
+</BaseLayout>

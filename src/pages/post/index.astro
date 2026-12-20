@@ -1,0 +1,68 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PostItem from '../../components/PostItem.astro';
+
+const posts = (await getCollection('posts')).sort(
+  (a, b) => b.data.date.getTime() - a.data.date.getTime(),
+);
+
+const counts = {
+  all: posts.length,
+  'technical-note': posts.filter((p) => p.data.kind === 'technical-note').length,
+  'class-archive': posts.filter((p) => p.data.kind === 'class-archive').length,
+};
+
+const filters = [
+  { key: 'all', label: `All (${counts.all})` },
+  { key: 'technical-note', label: `Technical Notes (${counts['technical-note']})` },
+  { key: 'class-archive', label: `Class Archive (${counts['class-archive']})` },
+];
+---
+
+<BaseLayout
+  title="Notes & Tutorials"
+  description="Technical notes, AI and simulation workflows, and archived class tutorials by Dr. Leonardo Grando."
+  currentPath="/post/"
+>
+  <header class="border-b border-linha pb-5">
+    <p class="font-mono text-[11px] uppercase tracking-[0.12em] text-terracota">
+      Archive &amp; Field Notes
+    </p>
+    <h1 class="mt-1 font-display text-3xl font-semibold text-tinta">Notes &amp; Tutorials</h1>
+    <p class="mt-2 max-w-2xl text-tinta-suave">
+      Technical tutorials on NetLogo, Docker, local LLMs, Python, and archived lecture notes.
+      Original Portuguese posts are preserved in PT-BR and labeled <span class="font-mono text-xs text-caneta">[PT]</span>.
+    </p>
+  </header>
+
+  <div
+    role="toolbar"
+    aria-label="Filter notes by category"
+    class="mt-5 flex flex-wrap gap-2 border-b border-linha pb-5"
+    data-filter-group="posts"
+  >
+    {filters.map((f, idx) => (
+      <button
+        type="button"
+        hx-get={`/partials/posts/${f.key}/`}
+        hx-target="#posts-list"
+        hx-swap="innerHTML"
+        data-filter-btn
+        aria-pressed={idx === 0 ? 'true' : 'false'}
+        class:list={[
+          'cursor-pointer rounded-none border px-3 py-1.5 font-mono text-xs uppercase tracking-[0.06em] transition-colors',
+          idx === 0
+            ? 'border-tinta bg-tinta text-papel'
+            : 'border-linha bg-papel-ficha text-tinta hover:border-caneta hover:text-caneta',
+        ]}
+      >
+        {f.label}
+      </button>
+    ))}
+  </div>
+
+  <section id="posts-list" class="mt-6" aria-live="polite">
+    {posts.map((entry) => <PostItem entry={entry} />)}
+  </section>
+</BaseLayout>

@@ -1,0 +1,28 @@
+---
+import { getCollection } from 'astro:content';
+import PublicationItem from '../../../components/PublicationItem.astro';
+
+export const partial = true;
+
+export function getStaticPaths() {
+  return [
+    { params: { type: 'all' } },
+    { params: { type: 'journal' } },
+    { params: { type: 'conference' } },
+    { params: { type: 'preprint' } },
+    { params: { type: 'thesis' } },
+  ];
+}
+
+const { type } = Astro.params;
+const all = (await getCollection('publications')).sort(
+  (a, b) => b.data.date.getTime() - a.data.date.getTime(),
+);
+const items = type === 'all' ? all : all.filter((entry) => entry.data.type === type);
+---
+
+{items.length > 0 ? (
+  items.map((entry) => <PublicationItem entry={entry} />)
+) : (
+  <p class="py-6 font-mono text-xs text-tinta-suave">No publications in this category.</p>
+)}

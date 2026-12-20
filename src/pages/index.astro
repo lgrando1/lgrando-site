@@ -1,18 +1,213 @@
 ---
+import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
+import PublicationItem from '../components/PublicationItem.astro';
+import PostItem from '../components/PostItem.astro';
+import EventItem from '../components/EventItem.astro';
+import { site } from '../data/site';
+
+const allPublications = (await getCollection('publications')).sort(
+  (a, b) => b.data.date.getTime() - a.data.date.getTime(),
+);
+const recentPublications = allPublications.slice(0, 4);
+
+const allEvents = (await getCollection('events')).sort(
+  (a, b) => b.data.date.getTime() - a.data.date.getTime(),
+);
+const recentEvents = allEvents.slice(0, 3);
+
+const allPosts = (await getCollection('posts')).sort(
+  (a, b) => b.data.date.getTime() - a.data.date.getTime(),
+);
+const recentPosts = allPosts.slice(0, 5);
 ---
 
-<BaseLayout>
-  <section class="space-y-4">
-    <span class="inline-block rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 font-mono text-xs text-emerald-400">
-      Em construção · Astro + Tailwind + HTMX
-    </span>
-    <h1 class="text-4xl font-bold tracking-tight text-white">
-      Prof. Dr. Leonardo Grando
-    </h1>
-    <p class="max-w-2xl text-lg text-slate-400">
-      Docência em Engenharia de Computação, pesquisa em Simulação Baseada em Agentes,
-      Sistemas Complexos, Redes 5G e Sistemas Embarcados.
-    </p>
-  </section>
+<BaseLayout title={site.displayTitle} description={site.defaultDescription} currentPath="/">
+  <div class="grid gap-10 lg:grid-cols-[minmax(0,1fr)_285px]">
+    <!-- Main editorial column -->
+    <div class="space-y-10 lg:border-r lg:border-linha lg:pr-9">
+      <!-- Lead / Bio -->
+      <section aria-labelledby="lead-heading" class="border-b border-linha pb-8">
+        <div class="flex items-start justify-between gap-4">
+          <div>
+            <p class="font-mono text-[11px] uppercase tracking-[0.12em] text-terracota">
+              Research &amp; Teaching Folio
+            </p>
+            <h1 id="lead-heading" class="mt-1 font-display text-3xl font-semibold leading-tight text-tinta sm:text-[2.1rem]">
+              {site.displayTitle}
+            </h1>
+          </div>
+          <!-- Monochrome schematic motif (agent-based network graph) -->
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 96 64"
+            class="hidden h-14 w-24 shrink-0 text-tinta-suave sm:block"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.1"
+          >
+            <line x1="16" y1="44" x2="48" y2="18" />
+            <line x1="48" y1="18" x2="80" y2="30" />
+            <line x1="48" y1="18" x2="54" y2="50" />
+            <line x1="16" y1="44" x2="54" y2="50" />
+            <line x1="80" y1="30" x2="54" y2="50" />
+            <circle cx="16" cy="44" r="3.5" fill="var(--color-papel)" />
+            <circle cx="48" cy="18" r="4.5" fill="var(--color-papel)" />
+            <circle cx="80" cy="30" r="3.5" fill="var(--color-papel)" />
+            <circle cx="54" cy="50" r="3.5" fill="var(--color-papel)" />
+          </svg>
+        </div>
+
+        <div class="mt-4 space-y-3 text-[1.02rem] leading-relaxed text-tinta">
+          {site.bioParagraphs.map((paragraph) => <p>{paragraph}</p>)}
+        </div>
+
+        <!-- Current 2026 Appointments -->
+        <div class="mt-6 border border-linha bg-papel-ficha p-4">
+          <h2 class="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-tinta-suave">
+            Current Appointments
+          </h2>
+          <ul class="mt-3 space-y-2.5 text-sm">
+            {site.currentRoles.map((role) => (
+              <li class="border-b border-linha pb-2.5 last:border-b-0 last:pb-0">
+                <p class="font-display font-medium text-tinta">{role.title}</p>
+                <p class="text-tinta-suave">
+                  {role.institution}
+                  <span class="font-mono text-xs text-tinta-suave"> · {role.detail}</span>
+                </p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      <!-- Selected Publications -->
+      <section aria-labelledby="pub-heading" class="border-b border-linha pb-8">
+        <div class="mb-4 flex items-baseline justify-between gap-4 border-b border-linha pb-2">
+          <h2 id="pub-heading" class="font-display text-2xl font-semibold text-tinta">
+            Selected Publications
+          </h2>
+          <a href="/publications/" class="font-mono text-xs uppercase tracking-[0.08em] underline">
+            All {allPublications.length} →
+          </a>
+        </div>
+
+        <div>
+          {recentPublications.map((entry) => <PublicationItem entry={entry} />)}
+        </div>
+      </section>
+
+      <!-- Recent Talks & Events -->
+      <section aria-labelledby="talks-heading" class="border-b border-linha pb-8">
+        <div class="mb-4 flex items-baseline justify-between gap-4 border-b border-linha pb-2">
+          <h2 id="talks-heading" class="font-display text-2xl font-semibold text-tinta">
+            Recent Talks &amp; Events
+          </h2>
+          <a href="/event/" class="font-mono text-xs uppercase tracking-[0.08em] underline">
+            All {allEvents.length} →
+          </a>
+        </div>
+
+        <div>
+          {recentEvents.map((entry) => <EventItem entry={entry} compact={true} />)}
+        </div>
+      </section>
+
+      <!-- Recent Notes -->
+      <section aria-labelledby="notes-heading">
+        <div class="mb-4 flex items-baseline justify-between gap-4 border-b border-linha pb-2">
+          <h2 id="notes-heading" class="font-display text-2xl font-semibold text-tinta">
+            Recent Notes &amp; Tutorials
+          </h2>
+          <a href="/post/" class="font-mono text-xs uppercase tracking-[0.08em] underline">
+            All {allPosts.length} →
+          </a>
+        </div>
+
+        <div>
+          {recentPosts.map((entry) => <PostItem entry={entry} compact={true} />)}
+        </div>
+      </section>
+    </div>
+
+    <!-- Right sidebar: About & Links (Editorial Linktree) -->
+    <aside aria-labelledby="about-links-heading" class="space-y-8">
+      <section class="border border-linha bg-papel-ficha p-5">
+        <h2
+          id="about-links-heading"
+          class="border-b border-linha pb-2 font-mono text-xs font-semibold uppercase tracking-[0.12em] text-tinta"
+        >
+          About &amp; Links
+        </h2>
+
+        <div class="mt-4 flex items-center gap-4">
+          <img
+            src={site.avatar}
+            alt="Portrait of Dr. Leonardo Grando"
+            width="84"
+            height="84"
+            class="h-20 w-20 shrink-0 rounded-none border border-linha object-cover grayscale"
+          />
+          <div class="text-xs leading-snug text-tinta-suave">
+            <p class="font-display text-sm font-semibold text-tinta">{site.name}</p>
+            <p class="mt-0.5">Ph.D. in Technology (UNICAMP)</p>
+            <p class="mt-0.5 font-mono text-[11px]">{site.location}</p>
+          </div>
+        </div>
+
+        <ul class="mt-5 divide-y divide-linha border-t border-linha text-sm">
+          {site.links.map((item) => (
+            <li class="py-2">
+              <a
+                href={item.url}
+                target={item.external ? '_blank' : undefined}
+                rel={item.external ? 'noopener noreferrer' : undefined}
+                class="flex items-baseline justify-between gap-2 no-underline hover:text-terracota"
+              >
+                <span class="font-medium text-tinta">{item.label}</span>
+                <span class="truncate font-mono text-[11px] text-caneta underline">{item.handle}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+
+        <div class="mt-4 border-t border-linha pt-3 font-mono text-xs">
+          <a href="/cv/" class="font-medium underline">Read full Curriculum Vitae →</a>
+        </div>
+      </section>
+
+      <section class="border-t border-linha pt-5">
+        <h2 class="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-tinta">
+          Research Interests
+        </h2>
+        <ul class="mt-3 space-y-1.5 text-sm text-tinta-suave">
+          {site.researchInterests.map((topic) => (
+            <li class="flex items-start gap-2">
+              <span aria-hidden="true" class="font-mono text-terracota">–</span>
+              <span>{topic}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section class="border-t border-linha pt-5">
+        <h2 class="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-tinta">
+          Curriculum PDFs
+        </h2>
+        <p class="mt-1 font-mono text-[11px] text-tinta-suave">{site.resumes.updatedLabel}</p>
+        <ul class="mt-2.5 space-y-1.5 font-mono text-xs">
+          <li>
+            <a href={site.resumes.en} target="_blank" rel="noopener noreferrer" class="underline">
+              Resume (English PDF) ↗
+            </a>
+          </li>
+          <li>
+            <a href={site.resumes.pt} target="_blank" rel="noopener noreferrer" class="underline">
+              Currículo (PT-BR PDF) ↗
+            </a>
+          </li>
+        </ul>
+      </section>
+    </aside>
+  </div>
 </BaseLayout>

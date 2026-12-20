@@ -1,0 +1,87 @@
+---
+import type { CollectionEntry } from 'astro:content';
+
+interface Props {
+  entry: CollectionEntry<'publications'>;
+  compact?: boolean;
+}
+
+const { entry, compact = false } = Astro.props;
+const { title, slug, authors, date, type, venue, doi, arxivId, urlPdf, urlDataset, note } = entry.data;
+
+const typeLabels: Record<typeof type, string> = {
+  journal: 'Journal',
+  conference: 'Conference',
+  preprint: 'Preprint',
+  thesis: 'Thesis',
+};
+
+const year = date.getUTCFullYear();
+const isMe = (name: string) => name.toLowerCase().includes('leonardo grando');
+---
+
+<article class="border-b border-linha py-4 first:pt-0 last:border-b-0">
+  <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1 font-mono text-[11px] uppercase tracking-[0.08em] text-tinta-suave">
+    <span class="font-medium text-terracota">[{typeLabels[type]}]</span>
+    <span>{year}</span>
+    {note && <span>· {note}</span>}
+  </div>
+
+  <h3 class="mt-1 font-display text-lg font-medium leading-snug text-tinta">
+    <a href={`/publications/${slug}/`} class="text-tinta no-underline hover:text-caneta hover:underline">
+      {title}
+    </a>
+  </h3>
+
+  <p class="mt-1 text-sm text-tinta-suave">
+    {authors.map((author, idx) => (
+      <>
+        {idx > 0 && ', '}
+        {isMe(author) ? <strong class="font-semibold text-tinta">{author}</strong> : author}
+      </>
+    ))}
+  </p>
+
+  <p class="mt-0.5 text-sm italic text-tinta-suave">{venue}</p>
+
+  {!compact && (
+    <div class="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs">
+      <a href={`/publications/${slug}/`} class="underline">Details & BibTeX</a>
+      {urlPdf && (
+        <a
+          href={urlPdf}
+          target={urlPdf.startsWith('http') ? '_blank' : undefined}
+          rel={urlPdf.startsWith('http') ? 'noopener noreferrer' : undefined}
+          class="underline"
+        >
+          PDF
+        </a>
+      )}
+      {doi && (
+        <a
+          href={doi.startsWith('http') ? doi : `https://doi.org/${doi}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="underline"
+        >
+          DOI
+        </a>
+      )}
+      {arxivId && !doi && (
+        <a
+          href={`https://arxiv.org/abs/${arxivId}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="underline"
+        >
+          arXiv:{arxivId}
+        </a>
+      )}
+      {urlDataset && (
+        <a href={urlDataset} target="_blank" rel="noopener noreferrer" class="underline">
+          Dataset
+        </a>
+      )}
+    </div>
+  )}
+</article>

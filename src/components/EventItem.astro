@@ -1,0 +1,53 @@
+---
+import type { CollectionEntry } from 'astro:content';
+
+interface Props {
+  entry: CollectionEntry<'events'>;
+  compact?: boolean;
+}
+
+const { entry, compact = false } = Astro.props;
+const { title, slug, event, location, date, summary, links } = entry.data;
+
+const formattedDate = date.toLocaleDateString('en-US', {
+  year: 'numeric',
+  month: 'short',
+  day: 'numeric',
+  timeZone: 'UTC',
+});
+---
+
+<article class="border-b border-linha py-4 first:pt-0 last:border-b-0">
+  <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1 font-mono text-[11px] uppercase tracking-[0.08em] text-tinta-suave">
+    <time datetime={date.toISOString().slice(0, 10)}>{formattedDate}</time>
+    {location && <span>· {location}</span>}
+  </div>
+
+  <h3 class="mt-1 font-display text-lg font-medium leading-snug text-tinta">
+    <a href={`/talk/${slug}/`} class="text-tinta no-underline hover:text-caneta hover:underline">
+      {title}
+    </a>
+  </h3>
+
+  <p class="mt-0.5 text-sm italic text-tinta-suave">{event}</p>
+
+  {!compact && summary && (
+    <p class="mt-1.5 text-sm text-tinta-suave">{summary}</p>
+  )}
+
+  {!compact && links.length > 0 && (
+    <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs">
+      <a href={`/talk/${slug}/`} class="underline">Talk details</a>
+      {links.map((item) => (
+        <a
+          href={item.url}
+          target={item.url.startsWith('http') ? '_blank' : undefined}
+          rel={item.url.startsWith('http') ? 'noopener noreferrer' : undefined}
+          class="underline"
+        >
+          {item.label}
+        </a>
+      ))}
+    </div>
+  )}
+</article>

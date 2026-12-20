@@ -1,0 +1,26 @@
+---
+import { getCollection } from 'astro:content';
+import PostItem from '../../../components/PostItem.astro';
+
+export const partial = true;
+
+export function getStaticPaths() {
+  return [
+    { params: { kind: 'all' } },
+    { params: { kind: 'technical-note' } },
+    { params: { kind: 'class-archive' } },
+  ];
+}
+
+const { kind } = Astro.params;
+const all = (await getCollection('posts')).sort(
+  (a, b) => b.data.date.getTime() - a.data.date.getTime(),
+);
+const items = kind === 'all' ? all : all.filter((entry) => entry.data.kind === kind);
+---
+
+{items.length > 0 ? (
+  items.map((entry) => <PostItem entry={entry} />)
+) : (
+  <p class="py-6 font-mono text-xs text-tinta-suave">No notes found in this section.</p>
+)}

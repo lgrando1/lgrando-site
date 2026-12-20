@@ -1,1 +1,293 @@
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..600&family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;1,400&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&display=swap');
 @import "tailwindcss";
+
+@theme {
+  --color-papel: #F4EFE6;
+  --color-papel-ficha: #EAE2D3;
+  --color-tinta: #23201C;
+  --color-tinta-suave: #5C544B;
+  --color-linha: #CFC5B4;
+  --color-caneta: #2B4C65;
+  --color-terracota: #9E3F24;
+
+  --font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
+  --font-serif: 'Newsreader', Georgia, 'Times New Roman', serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-papel);
+    color: var(--color-tinta);
+    font-family: var(--font-serif);
+    font-size: 17px;
+    line-height: 1.65;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    position: relative;
+    min-height: 100vh;
+    background-color: var(--color-papel);
+    color: var(--color-tinta);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Subtle cotton-paper grain via desaturated SVG feTurbulence */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    opacity: 0.045;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-repeat: repeat;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    color: var(--color-tinta);
+    letter-spacing: -0.015em;
+  }
+
+  a {
+    color: var(--color-caneta);
+    text-decoration-color: var(--color-linha);
+    text-underline-offset: 3px;
+    transition: color 120ms ease, text-decoration-color 120ms ease;
+  }
+
+  a:hover {
+    color: var(--color-terracota);
+    text-decoration-color: var(--color-terracota);
+  }
+
+  ::selection {
+    background-color: var(--color-papel-ficha);
+    color: var(--color-tinta);
+  }
+}
+
+/* Editorial long-form reading typography */
+.prose-editorial {
+  font-family: var(--font-serif);
+  color: var(--color-tinta);
+  font-size: 1.04rem;
+  line-height: 1.75;
+}
+
+.prose-editorial > * + * {
+  margin-top: 1.15rem;
+}
+
+.prose-editorial h1 {
+  font-size: 1.85rem;
+  line-height: 1.25;
+  margin-top: 2.2rem;
+  padding-bottom: 0.35rem;
+  border-bottom: 1px solid var(--color-linha);
+}
+
+.prose-editorial h2 {
+  font-size: 1.45rem;
+  line-height: 1.3;
+  margin-top: 2rem;
+  padding-bottom: 0.25rem;
+  border-bottom: 1px solid var(--color-linha);
+}
+
+.prose-editorial h3 {
+  font-size: 1.2rem;
+  line-height: 1.35;
+  margin-top: 1.5rem;
+}
+
+.prose-editorial h4 {
+  font-size: 1.05rem;
+  font-weight: 600;
+  margin-top: 1.25rem;
+}
+
+.prose-editorial a {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+}
+
+.prose-editorial ul {
+  list-style-type: disc;
+  padding-left: 1.45rem;
+}
+
+.prose-editorial ol {
+  list-style-type: decimal;
+  padding-left: 1.45rem;
+}
+
+.prose-editorial li + li {
+  margin-top: 0.35rem;
+}
+
+.prose-editorial blockquote {
+  border-left: 2px solid var(--color-caneta);
+  background-color: var(--color-papel-ficha);
+  padding: 0.75rem 1.1rem;
+  color: var(--color-tinta-suave);
+  font-style: italic;
+}
+
+.prose-editorial hr {
+  border: 0;
+  border-top: 1px solid var(--color-linha);
+  margin: 1.75rem 0;
+}
+
+.prose-editorial code {
+  font-family: var(--font-mono);
+  font-size: 0.84em;
+  background-color: var(--color-papel-ficha);
+  border: 1px solid var(--color-linha);
+  padding: 0.08rem 0.32rem;
+}
+
+.prose-editorial pre {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  line-height: 1.55;
+  background-color: var(--color-papel-ficha) !important;
+  border: 1px solid var(--color-linha);
+  padding: 1rem 1.1rem;
+  overflow-x: auto;
+}
+
+.prose-editorial pre code {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font-size: inherit;
+}
+
+.prose-editorial img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 1.4rem auto;
+  border: 1px solid var(--color-linha);
+  background-color: var(--color-papel-ficha);
+}
+
+.prose-editorial img[src*="notai.svg"] {
+  margin: 1.5rem 0 0;
+  border: 0;
+  background: transparent;
+  max-width: 160px;
+}
+
+.prose-editorial table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+  margin: 1.4rem 0;
+  display: block;
+  overflow-x: auto;
+}
+
+.prose-editorial th,
+.prose-editorial td {
+  border: 1px solid var(--color-linha);
+  padding: 0.45rem 0.7rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.prose-editorial th {
+  background-color: var(--color-papel-ficha);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* Editorial embedded YouTube block */
+.editorial-video {
+  margin: 1.6rem 0;
+  border: 1px solid var(--color-linha);
+  background-color: var(--color-papel-ficha);
+}
+
+.editorial-video-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-bottom: 1px solid var(--color-linha);
+}
+
+.editorial-video-frame iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.editorial-video figcaption {
+  padding: 0.5rem 0.8rem;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--color-tinta-suave);
+}
+
+/* Editorial embedded PDF viewer */
+.editorial-pdf {
+  margin: 1.5rem 0;
+  border: 1px solid var(--color-linha);
+  background-color: var(--color-papel-ficha);
+}
+
+.editorial-pdf iframe {
+  display: block;
+  width: 100%;
+  height: 520px;
+  border: 0;
+  border-bottom: 1px solid var(--color-linha);
+}
+
+.editorial-pdf figcaption {
+  padding: 0.5rem 0.8rem;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--color-tinta-suave);
+}
+
+/* KaTeX layout fit on paper */
+.katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.4rem 0;
+}
+
+/* HTMX loading cue */
+.htmx-request {
+  opacity: 0.65;
+  transition: opacity 150ms ease;
+}
+
+/* Print stylesheet for /cv/ and essays */
+@media print {
+  body::before {
+    display: none;
+  }
+
+  body, html {
+    background: #FFFFFF;
+    color: #111111;
+    font-size: 11pt;
+  }
+
+  header nav,
+  footer,
+  .no-print {
+    display: none !important;
+  }
+}

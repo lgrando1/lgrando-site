@@ -1,0 +1,127 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+
+export async function getStaticPaths() {
+  const events = await getCollection('events');
+  return events.map((entry) => ({
+    params: { slug: entry.data.slug },
+    props: { entry },
+  }));
+}
+
+const { entry } = Astro.props;
+const {
+  title,
+  slug,
+  event,
+  eventUrl,
+  location,
+  date,
+  dateEnd,
+  summary,
+  abstract,
+  tags,
+  featuredImage,
+  imageCaption,
+  links,
+} = entry.data;
+
+const formatDate = (d: Date) =>
+  d.toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
+
+const dateRange = dateEnd ? `${formatDate(date)} – ${formatDate(dateEnd)}` : formatDate(date);
+---
+
+<BaseLayout
+  title={title}
+  description={summary || abstract.slice(0, 160) || `${title} — ${event}`}
+  currentPath={`/talk/${slug}/`}
+>
+  <p class="font-mono text-xs">
+    <a href="/event/" class="underline">← Back to Talks &amp; Events</a>
+  </p>
+
+  <article class="mt-5 max-w-3xl">
+    <header class="border-b border-linha pb-6">
+      <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1 font-mono text-xs uppercase tracking-[0.08em] text-tinta-suave">
+        <span class="font-medium text-terracota">[Talk]</span>
+        <time datetime={date.toISOString().slice(0, 10)}>{dateRange}</time>
+        {location && <span>· {location}</span>}
+      </div>
+
+      <h1 class="mt-2 font-display text-3xl font-semibold leading-tight text-tinta">
+        {title}
+      </h1>
+
+      <p class="mt-2 text-base italic text-tinta-suave">
+        {eventUrl ? (
+          <a href={eventUrl} target="_blank" rel="noopener noreferrer" class="underline">
+            {event} ↗
+          </a>
+        ) : (
+          event
+        )}
+      </p>
+
+      {links.length > 0 && (
+        <div class="mt-5 flex flex-wrap gap-2.5 font-mono text-xs">
+          {links.map((item) => (
+            <a
+              href={item.url}
+              target={item.url.startsWith('http') ? '_blank' : undefined}
+              rel={item.url.startsWith('http') ? 'noopener noreferrer' : undefined}
+              class="rounded-none border border-linha bg-papel-ficha px-3.5 py-1.5 text-tinta no-underline hover:border-caneta hover:text-caneta"
+            >
+              {item.label} ↗
+            </a>
+          ))}
+        </div>
+      )}
+    </header>
+
+    {featuredImage && (
+      <figure class="mt-6 border border-linha bg-papel-ficha p-2">
+        <img
+          src={featuredImage}
+          alt={imageCaption || title}
+          class="mx-auto block max-h-[460px] w-auto rounded-none border border-linha"
+        />
+        {imageCaption && (
+          <figcaption class="mt-2 px-1 font-mono text-[11px] text-tinta-suave">
+            {imageCaption}
+          </figcaption>
+        )}
+      </figure>
+    )}
+
+    {summary && (
+      <section class="mt-6 border-b border-linha pb-5">
+        <h2 class="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-tinta-suave">
+          Overview
+        </h2>
+        <p class="mt-2.5 leading-relaxed text-tinta">{summary}</p>
+      </section>
+    )}
+
+    {abstract && (
+      <section class="mt-6 border-b border-linha pb-6">
+        <h2 class="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-tinta-suave">
+          Abstract
+        </h2>
+        <p class="mt-2.5 leading-relaxed text-tinta">{abstract}</p>
+      </section>
+    )}
+
+    {tags.length > 0 && (
+      <footer class="mt-5 font-mono text-xs text-tinta-suave">
+        <span class="uppercase tracking-[0.08em]">Topics:</span> {tags.join(' · ')}
+      </footer>
+    )}
+  </article>
+</BaseLayout>

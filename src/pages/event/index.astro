@@ -1,0 +1,30 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import EventItem from '../../components/EventItem.astro';
+
+const events = (await getCollection('events')).sort(
+  (a, b) => b.data.date.getTime() - a.data.date.getTime(),
+);
+---
+
+<BaseLayout
+  title="Talks & Events"
+  description="Conference presentations, academic panels, and workshop talks by Dr. Leonardo Grando."
+  currentPath="/event/"
+>
+  <header class="border-b border-linha pb-5">
+    <p class="font-mono text-[11px] uppercase tracking-[0.12em] text-terracota">
+      Conferences &amp; Panels
+    </p>
+    <h1 class="mt-1 font-display text-3xl font-semibold text-tinta">Talks &amp; Events</h1>
+    <p class="mt-2 max-w-2xl text-tinta-suave">
+      Selected presentations at the Winter Simulation Conference (WSC), IEEE IEMCON, international
+      academic panels, and graduate workshops.
+    </p>
+  </header>
+
+  <section class="mt-6">
+    {events.map((entry) => <EventItem entry={entry} />)}
+  </section>
+</BaseLayout>

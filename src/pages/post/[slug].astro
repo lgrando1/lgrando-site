@@ -1,0 +1,71 @@
+---
+import { getCollection, render } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+
+export async function getStaticPaths() {
+  const posts = await getCollection('posts');
+  return posts.map((entry) => ({
+    params: { slug: entry.data.slug },
+    props: { entry },
+  }));
+}
+
+const { entry } = Astro.props;
+const { Content } = await render(entry);
+const { title, slug, date, lastmod, lang, kind, subtitle, summary, tags } = entry.data;
+
+const langTag = lang === 'pt-BR' ? '[PT]' : '[EN]';
+const kindLabel = kind === 'technical-note' ? 'Technical Note' : 'Class Archive';
+const dateStr = date.toISOString().slice(0, 10);
+const lastmodStr = lastmod ? lastmod.toISOString().slice(0, 10) : null;
+---
+
+<BaseLayout
+  title={title}
+  description={summary || subtitle || title}
+  lang="en"
+  currentPath={`/post/${slug}/`}
+>
+  <p class="font-mono text-xs">
+    <a href="/post/" class="underline">← Back to Notes &amp; Tutorials</a>
+  </p>
+
+  <article lang={lang} class="mx-auto mt-5 max-w-3xl">
+    <header class="border-b border-linha pb-6">
+      <div
+        lang="en"
+        class="flex flex-wrap items-baseline gap-x-3 gap-y-1 font-mono text-xs uppercase tracking-[0.08em] text-tinta-suave"
+      >
+        <span class="font-medium text-caneta">{langTag}</span>
+        <span>{kindLabel}</span>
+        <span>·</span>
+        <time datetime={dateStr}>{dateStr}</time>
+        {lastmodStr && lastmodStr !== dateStr && (
+          <span>(Updated {lastmodStr})</span>
+        )}
+      </div>
+
+      <h1 class="mt-2 font-display text-3xl font-semibold leading-tight text-tinta sm:text-[2.15rem]">
+        {title}
+      </h1>
+
+      {subtitle && (
+        <p class="mt-2 text-lg italic text-tinta-suave">{subtitle}</p>
+      )}
+
+      {!subtitle && summary && (
+        <p class="mt-2 text-base text-tinta-suave">{summary}</p>
+      )}
+    </header>
+
+    <div class="prose-editorial mt-7">
+      <Content />
+    </div>
+
+    {tags.length > 0 && (
+      <footer lang="en" class="mt-10 border-t border-linha pt-4 font-mono text-xs text-tinta-suave">
+        <span class="uppercase tracking-[0.08em]">Tags:</span> {tags.join(' · ')}
+      </footer>
+    )}
+  </article>
+</BaseLayout>

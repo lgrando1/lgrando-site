@@ -1,0 +1,36 @@
+---
+import type { CollectionEntry } from 'astro:content';
+
+interface Props {
+  entry: CollectionEntry<'posts'>;
+  compact?: boolean;
+}
+
+const { entry, compact = false } = Astro.props;
+const { title, slug, date, lang, kind, summary, subtitle } = entry.data;
+
+const langTag = lang === 'pt-BR' ? '[PT]' : '[EN]';
+const kindLabel = kind === 'technical-note' ? 'Technical Note' : 'Class Archive';
+const formattedDate = date.toISOString().slice(0, 10);
+const excerpt = summary || subtitle;
+---
+
+<article class="border-b border-linha py-4 first:pt-0 last:border-b-0">
+  <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1 font-mono text-[11px] uppercase tracking-[0.08em] text-tinta-suave">
+    <time datetime={formattedDate}>{formattedDate}</time>
+    <span class="font-medium text-caneta">{langTag}</span>
+    <span>{kindLabel}</span>
+  </div>
+
+  <h3 class="mt-1 font-display text-lg font-medium leading-snug text-tinta" lang={lang}>
+    <a href={`/post/${slug}/`} class="text-tinta no-underline hover:text-caneta hover:underline">
+      {title}
+    </a>
+  </h3>
+
+  {!compact && excerpt && (
+    <p class="mt-1 text-sm text-tinta-suave" lang={lang}>
+      {excerpt}
+    </p>
+  )}
+</article>
