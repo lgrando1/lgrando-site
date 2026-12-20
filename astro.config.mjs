@@ -5,6 +5,8 @@ import tailwindcss from '@tailwindcss/vite';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 
+import sitemap from '@astrojs/sitemap';
+
 /**
  * Prevents remark-math from converting stray `$` characters into KaTeX
  * in posts that do not explicitly set `math: true` in frontmatter.
@@ -42,9 +44,11 @@ export default defineConfig({
   site: 'https://lgrando.com.br',
   output: 'static',
   trailingSlash: 'always',
+
   build: {
     format: 'directory',
   },
+
   markdown: {
     processor: unified({
       remarkPlugins: [remarkMath, remarkGuardMath],
@@ -55,7 +59,10 @@ export default defineConfig({
       wrap: true,
     },
   },
+
   vite: {
     plugins: [tailwindcss()],
   },
+
+  integrations: [sitemap({ filter: (page) => !page.includes("/partials/") })]
 });
