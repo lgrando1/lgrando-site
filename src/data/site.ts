@@ -11,7 +11,7 @@ export const site = {
   mastheadTagline: 'Computer Engineering · Complex Systems · Agent-Based Simulation',
   editionNote: 'Piracicaba, SP · Brazil',
   url: 'https://lgrando.com.br',
-  email: 'lgrando@gmail.com',
+  email: 'leo@lgrando.com.br',
   location: 'Piracicaba, SP, Brazil',
   avatar: '/images/avatar.jpg',
   defaultDescription:
@@ -60,8 +60,8 @@ export const site = {
   links: [
     {
       label: 'Email',
-      handle: 'lgrando@gmail.com',
-      url: 'mailto:lgrando@gmail.com',
+      handle: 'leo@lgrando.com.br',
+      url: 'mailto:leo@lgrando.com.br',
       external: false,
     },
     {
