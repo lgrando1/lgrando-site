@@ -55,6 +55,7 @@ export const site = {
     { label: 'Publications', href: '/publications/' },
     { label: 'Talks', href: '/event/' },
     { label: 'Notes', href: '/post/' },
+    { label: 'Roadmaps', href: '/roadmaps/' },
     { label: 'CV', href: '/cv/' },
   ],
   links: [

@@ -272,6 +272,21 @@
   transition: opacity 150ms ease;
 }
 
+/* Roadmap cards & native dialog drawer */
+.roadmap-card {
+  content-visibility: auto;
+  contain-intrinsic-size: 148px;
+}
+
+dialog.roadmap-dialog::backdrop {
+  background-color: rgba(35, 32, 28, 0.45);
+}
+
+dialog.roadmap-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
 /* Print stylesheet for /cv/ and essays */
 @media print {
   body::before {
