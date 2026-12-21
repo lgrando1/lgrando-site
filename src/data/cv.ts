@@ -176,6 +176,11 @@ export const cvData = {
           url: 'https://www.conic-semesp.org.br/anais/files/2026/trabalho-1000016499.pdf?1797852134',
           external: true,
         },
+        {
+          label: 'Publication Page',
+          url: '/publications/souza-2026-conic-semesp/',
+          external: false,
+        },
       ],
     },
     {
