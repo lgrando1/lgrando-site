@@ -4,6 +4,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import PublicationItem from '../components/PublicationItem.astro';
 import PostItem from '../components/PostItem.astro';
 import EventItem from '../components/EventItem.astro';
+import CitationMetrics from '../components/CitationMetrics.astro';
 import { site } from '../data/site';
 
 const allPublications = (await getCollection('publications')).sort(
@@ -186,6 +187,8 @@ const recentPosts = allPosts.slice(0, 5);
           ))}
         </ul>
       </section>
+
+      <CitationMetrics compact={true} />
 
       <section class="border-t border-linha pt-5">
         <h2 class="font-display text-lg font-semibold text-tinta">

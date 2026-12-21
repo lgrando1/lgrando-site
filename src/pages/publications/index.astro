@@ -2,6 +2,7 @@
 import { getCollection } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import PublicationItem from '../../components/PublicationItem.astro';
+import CitationMetrics from '../../components/CitationMetrics.astro';
 
 const publications = (await getCollection('publications')).sort(
   (a, b) => b.data.date.getTime() - a.data.date.getTime(),
@@ -36,6 +37,8 @@ const filters = [
       agent-based simulation, UAV battery recharging, and complex systems.
     </p>
   </header>
+
+  <CitationMetrics />
 
   <div
     role="toolbar"
