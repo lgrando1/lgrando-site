@@ -38,6 +38,7 @@ const publications = defineCollection({
     featured: z.boolean().default(false),
     note: z.string().optional(),
     urlPdf: z.string().optional(),
+    urlProceedings: z.string().optional(),
     urlDataset: z.string().optional(),
     urlCode: z.string().optional(),
     bibtex: z.string().optional(),
@@ -60,6 +61,19 @@ const events = defineCollection({
     featured: z.boolean().default(false),
     featuredImage: z.string().optional(),
     imageCaption: z.string().optional(),
+    imageAlt: z.string().optional(),
+    imageWidth: z.number().optional(),
+    imageHeight: z.number().optional(),
+    presentationNote: z.string().optional(),
+    note: z.string().optional(),
+    authors: z
+      .array(
+        z.object({
+          name: z.string(),
+          affiliation: z.string(),
+        }),
+      )
+      .default([]),
     links: z
       .array(
         z.object({

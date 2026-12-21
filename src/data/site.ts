@@ -18,9 +18,9 @@ export const site = {
     'Academic folio of Dr. Leonardo Grando — Computer Engineering professor and researcher in Complex Systems, Agent-Based Simulation (NetLogo), UAV swarms, and Artificial Intelligence.',
   currentRoles: [
     {
-      title: 'Assistant Professor, Computer Engineering',
+      title: 'Professor, Computer Engineering',
       institution: 'UNISAL — Centro Universitário Salesiano de São Paulo',
-      detail: 'Campus Americana · NDE member since Aug. 2026',
+      detail: 'Campus Americana · IC Advisor since Feb. 2026 · NDE member since Aug. 2026',
     },
     {
       title: 'Technical High School Teacher (Systems Development)',
@@ -30,7 +30,7 @@ export const site = {
     {
       title: 'Collaborating Researcher',
       institution: 'School of Technology (FT-UNICAMP)',
-      detail: 'Since Oct. 2026',
+      detail: 'Oct. 2026 – Sep. 2029',
     },
   ],
   bioParagraphs: [

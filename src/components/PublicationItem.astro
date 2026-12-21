@@ -7,7 +7,7 @@ interface Props {
 }
 
 const { entry, compact = false } = Astro.props;
-const { title, slug, authors, date, type, venue, doi, arxivId, urlPdf, urlDataset, note } = entry.data;
+const { title, slug, authors, date, type, venue, doi, arxivId, urlPdf, urlProceedings, urlDataset, note, bibtex } = entry.data;
 
 const typeLabels: Record<typeof type, string> = {
   journal: 'Journal',
@@ -46,7 +46,7 @@ const isMe = (name: string) => name.toLowerCase().includes('leonardo grando');
 
   {!compact && (
     <div class="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs">
-      <a href={`/publications/${slug}/`} class="underline">Details & BibTeX</a>
+      <a href={`/publications/${slug}/`} class="underline">{bibtex ? 'Details & BibTeX' : 'Details'}</a>
       {urlPdf && (
         <a
           href={urlPdf}
@@ -55,6 +55,16 @@ const isMe = (name: string) => name.toLowerCase().includes('leonardo grando');
           class="underline"
         >
           PDF
+        </a>
+      )}
+      {urlProceedings && (
+        <a
+          href={urlProceedings}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="underline"
+        >
+          Proceedings
         </a>
       )}
       {doi && (

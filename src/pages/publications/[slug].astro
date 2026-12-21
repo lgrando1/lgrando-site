@@ -21,9 +21,11 @@ const {
   doi,
   arxivId,
   abstract,
+  summary,
   tags,
   note,
   urlPdf,
+  urlProceedings,
   urlDataset,
   urlCode,
   bibtex,
@@ -47,7 +49,7 @@ const isMe = (name: string) => name.toLowerCase().includes('leonardo grando');
 
 <BaseLayout
   title={title}
-  description={abstract ? abstract.slice(0, 160) : `${title} — ${venue}`}
+  description={abstract ? abstract.slice(0, 160) : summary ? summary.slice(0, 160) : `${title} — ${venue}`}
   currentPath={`/publications/${slug}/`}
 >
   <p class="font-mono text-xs">
@@ -86,6 +88,16 @@ const isMe = (name: string) => name.toLowerCase().includes('leonardo grando');
             class="rounded-none border border-tinta bg-tinta px-3.5 py-1.5 text-papel no-underline hover:border-caneta hover:bg-caneta hover:text-papel"
           >
             Read / Download PDF ↗
+          </a>
+        )}
+        {urlProceedings && (
+          <a
+            href={urlProceedings}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="rounded-none border border-tinta bg-tinta px-3.5 py-1.5 text-papel no-underline hover:border-caneta hover:bg-caneta hover:text-papel"
+          >
+            Official Proceedings ↗
           </a>
         )}
         {doi && (
@@ -131,12 +143,19 @@ const isMe = (name: string) => name.toLowerCase().includes('leonardo grando');
       </div>
     </header>
 
-    {abstract && (
+    {abstract ? (
       <section class="mt-6 border-b border-linha pb-6">
         <h2 class="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-tinta-suave">
           Abstract
         </h2>
         <p class="mt-3 max-w-3xl leading-relaxed text-tinta">{abstract}</p>
+      </section>
+    ) : summary && (
+      <section class="mt-6 border-b border-linha pb-6">
+        <h2 class="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-tinta-suave">
+          Overview
+        </h2>
+        <p class="mt-3 max-w-3xl leading-relaxed text-tinta">{summary}</p>
       </section>
     )}
 
