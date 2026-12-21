@@ -8,8 +8,8 @@ export interface ProfileLink {
 export const site = {
   name: 'Leonardo Grando',
   displayTitle: 'Leonardo Grando, Ph.D.',
-  mastheadTagline: 'Computer Engineering · Complex Systems · Agent-Based Simulation',
-  editionNote: 'Piracicaba, SP · Brazil',
+  mastheadTagline: 'Computer Engineering, Complex Systems, and Agent-Based Simulation',
+  editionNote: 'Piracicaba, SP, Brazil',
   url: 'https://lgrando.com.br',
   email: 'leo@lgrando.com.br',
   location: 'Piracicaba, SP, Brazil',
@@ -20,7 +20,7 @@ export const site = {
     {
       title: 'Professor, Computer Engineering',
       institution: 'UNISAL — Centro Universitário Salesiano de São Paulo',
-      detail: 'Campus Americana · IC Advisor since Feb. 2026 · NDE member since Aug. 2026',
+      detail: 'Campus Americana — IC Advisor since Feb. 2026, NDE member since Aug. 2026',
     },
     {
       title: 'Technical High School Teacher (Systems Development)',

@@ -148,7 +148,7 @@ export const cvData = {
 
   supervisions: [
     {
-      category: 'Undergraduate Research (IC) · BIC/BIT-SAL',
+      category: 'Undergraduate Research (IC) — BIC/BIT-SAL',
       period: 'Feb. 2026 – 2026',
       institution: 'UNISAL — Americana Unit, Campus Maria Auxiliadora',
       title:
@@ -161,12 +161,12 @@ export const cvData = {
       ],
     },
     {
-      category: 'Academic Event Proceedings · 26th CONIC-SEMESP',
+      category: 'Academic Event Proceedings — 26th CONIC-SEMESP',
       period: 'Nov. 12, 2026',
       institution: 'Anais do Conic-Semesp, v. 14, São Paulo: SEMESP, 2026 (ISSN: 2357-8904)',
       title:
         'Perfis Biopsicossociais para a Construção de Agentes Idosos em um Sistema de Distribuição de Medicamentos por Drones',
-      role: 'Advisor · Category: Ongoing (Em andamento) · Human and Applied Social Sciences / Psychology',
+      role: 'Advisor — Category: Ongoing (Em andamento), Human and Applied Social Sciences / Psychology',
       participants:
         'Authors: Juliana Assis de Souza, Júlia Bernaque Sardinha, Aruã Rorato Penteado, Júlia de Godoy Gomes, and Leonardo Grando (Advisor).',
       details: [],
@@ -179,13 +179,13 @@ export const cvData = {
       ],
     },
     {
-      category: 'Full Paper in Proceedings & B.Sc. Capstone (TCC) · V ENAIC',
+      category: 'Full Paper in Proceedings & B.Sc. Capstone (TCC) — V ENAIC',
       period: 'Event: Nov. 30, 2025 · Published: 2026',
       institution:
         'Anais do ENAIC — Encontro Nacional de Inovação e Ciência da Educação Adventista (ISBN: 9786527228042)',
       title:
         'Automação Financeira e Comercial para Pequenos Negócios: Um Sistema Integrado de Vendas e Gestão Financeira',
-      role: 'Advisor · Completed B.Sc. Capstone (TCC) at UNASP (2025)',
+      role: 'Advisor — Completed B.Sc. Capstone (TCC) at UNASP (2025)',
       participants:
         'Authors: Matheus Henrique Santos Pereira (Information Systems, UNASP), Kelly Cristina de Oliveira (Computer Engineering, UNASP), and Leonardo Grando (Advisor, UNASP).',
       details: [

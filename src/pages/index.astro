@@ -30,10 +30,7 @@ const recentPosts = allPosts.slice(0, 5);
       <section aria-labelledby="lead-heading" class="border-b border-linha pb-8">
         <div class="flex items-start justify-between gap-4">
           <div>
-            <p class="font-mono text-[11px] uppercase tracking-[0.12em] text-terracota">
-              Research &amp; Teaching Folio
-            </p>
-            <h1 id="lead-heading" class="mt-1 font-display text-3xl font-semibold leading-tight text-tinta sm:text-[2.1rem]">
+            <h1 id="lead-heading" class="font-display text-3xl font-semibold leading-tight text-tinta sm:text-[2.1rem]">
               {site.displayTitle}
             </h1>
           </div>
@@ -64,7 +61,7 @@ const recentPosts = allPosts.slice(0, 5);
 
         <!-- Current 2026 Appointments -->
         <div class="mt-6 border border-linha bg-papel-ficha p-4">
-          <h2 class="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-tinta-suave">
+          <h2 class="font-display text-base font-semibold text-tinta">
             Current Appointments
           </h2>
           <ul class="mt-3 space-y-2.5 text-sm">
@@ -88,7 +85,7 @@ const recentPosts = allPosts.slice(0, 5);
             Selected Publications
           </h2>
           <a href="/publications/" class="font-mono text-xs uppercase tracking-[0.08em] underline">
-            All {allPublications.length} →
+            All {allPublications.length}
           </a>
         </div>
 
@@ -104,7 +101,7 @@ const recentPosts = allPosts.slice(0, 5);
             Recent Talks &amp; Events
           </h2>
           <a href="/event/" class="font-mono text-xs uppercase tracking-[0.08em] underline">
-            All {allEvents.length} →
+            All {allEvents.length}
           </a>
         </div>
 
@@ -120,7 +117,7 @@ const recentPosts = allPosts.slice(0, 5);
             Recent Notes &amp; Tutorials
           </h2>
           <a href="/post/" class="font-mono text-xs uppercase tracking-[0.08em] underline">
-            All {allPosts.length} →
+            All {allPosts.length}
           </a>
         </div>
 
@@ -135,7 +132,7 @@ const recentPosts = allPosts.slice(0, 5);
       <section class="border border-linha bg-papel-ficha p-5">
         <h2
           id="about-links-heading"
-          class="border-b border-linha pb-2 font-mono text-xs font-semibold uppercase tracking-[0.12em] text-tinta"
+          class="border-b border-linha pb-2 font-display text-lg font-semibold text-tinta"
         >
           About &amp; Links
         </h2>
@@ -172,12 +169,12 @@ const recentPosts = allPosts.slice(0, 5);
         </ul>
 
         <div class="mt-4 border-t border-linha pt-3 font-mono text-xs">
-          <a href="/cv/" class="font-medium underline">Read full Curriculum Vitae →</a>
+          <a href="/cv/" class="font-medium underline">Read full Curriculum Vitae</a>
         </div>
       </section>
 
       <section class="border-t border-linha pt-5">
-        <h2 class="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-tinta">
+        <h2 class="font-display text-lg font-semibold text-tinta">
           Research Interests
         </h2>
         <ul class="mt-3 space-y-1.5 text-sm text-tinta-suave">
@@ -191,7 +188,7 @@ const recentPosts = allPosts.slice(0, 5);
       </section>
 
       <section class="border-t border-linha pt-5">
-        <h2 class="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-tinta">
+        <h2 class="font-display text-lg font-semibold text-tinta">
           Curriculum PDFs
         </h2>
         <p class="mt-1 font-mono text-[11px] text-tinta-suave">{site.resumes.updatedLabel}</p>
