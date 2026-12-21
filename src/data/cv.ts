@@ -208,6 +208,14 @@ export const cvData = {
 
   education: [
     {
+      degree: 'Specialization in University Teaching (Especialização Lato Sensu em Docência Universitária)',
+      institution: 'Centro Universitário Adventista de São Paulo (UNASP), Brazil — Distance Learning (EAD)',
+      period: 'Feb. 2025 – Nov. 2025',
+      highlights: [
+        'Workload: 360 hours (coursework completed Nov. 18, 2025; certificate issued Dec. 17, 2025).',
+      ],
+    },
+    {
       degree: 'Ph.D. in Technology',
       institution: 'University of Campinas (FT-UNICAMP), Limeira, SP',
       period: '2021 – 2025',
