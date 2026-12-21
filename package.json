@@ -17,6 +17,7 @@
     "@astrojs/sitemap": "^3.7.8",
     "@tailwindcss/vite": "^4.3.5",
     "astro": "^7.5.2",
+    "d3-force": "^3.0.1",
     "htmx.org": "^2.0.11",
     "katex": "^0.19.1",
     "rehype-katex": "^7.0.1",

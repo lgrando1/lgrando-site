@@ -230,7 +230,7 @@ const serializedItems = JSON.stringify(allItems).replace(/</g, '\\u003c');
           />
         </div>
 
-        <!-- View switcher: Lista (default) / Grade -->
+        <!-- View switcher: Lista (default) / Grade / Grafo -->
         <div class="flex items-center justify-between gap-3 sm:justify-end">
           <div
             role="group"
@@ -249,9 +249,17 @@ const serializedItems = JSON.stringify(allItems).replace(/</g, '\\u003c');
               type="button"
               data-view-btn="grid"
               aria-pressed="false"
-              class="cursor-pointer rounded-none bg-papel-ficha px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.06em] text-tinta transition-colors hover:text-caneta"
+              class="cursor-pointer rounded-none border-r border-linha bg-papel-ficha px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.06em] text-tinta transition-colors hover:text-caneta"
             >
               Grade
+            </button>
+            <button
+              type="button"
+              data-view-btn="graph"
+              aria-pressed="false"
+              class="cursor-pointer rounded-none bg-papel-ficha px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.06em] text-tinta transition-colors hover:text-caneta"
+            >
+              Grafo
             </button>
           </div>
         </div>
@@ -315,6 +323,83 @@ const serializedItems = JSON.stringify(allItems).replace(/</g, '\\u003c');
         >
           Limpar filtros
         </button>
+      </div>
+    </section>
+
+    <!-- Interactive Obsidian-style Force Graph panel (hidden until Grafo view is active) -->
+    <section
+      id="roadmap-graph-panel"
+      hidden
+      aria-label="Visualização em grafo de trilhas, conceitos e itens"
+      lang="pt-BR"
+      class="mt-5 border border-linha bg-papel-ficha"
+    >
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-linha bg-papel px-4 py-2.5 font-mono text-[11px]">
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-tinta-suave">
+          <span class="inline-flex items-center gap-1.5">
+            <span aria-hidden="true" class="inline-block h-2.5 w-2.5 rounded-none border border-tinta bg-tinta"></span>
+            Trilha
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <span aria-hidden="true" class="inline-block h-2.5 w-2.5 rounded-none border border-caneta bg-caneta"></span>
+            Tag (3+ itens)
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <span aria-hidden="true" class="inline-block h-2.5 w-2.5 rounded-none border border-tinta bg-papel"></span>
+            Item
+          </span>
+          <span id="graph-active-tag-wrap" hidden class="inline-flex items-center gap-1.5 text-terracota">
+            <span id="graph-active-tag-label"></span>
+            <button
+              id="graph-clear-tag"
+              type="button"
+              class="cursor-pointer border border-linha bg-papel-ficha px-1.5 py-0.5 text-[10px] uppercase text-tinta hover:border-caneta"
+            >
+              ×
+            </button>
+          </span>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <button
+            id="graph-zoom-in"
+            type="button"
+            aria-label="Aumentar zoom"
+            class="cursor-pointer rounded-none border border-linha bg-papel-ficha px-2 py-1 text-tinta hover:border-caneta"
+          >
+            +
+          </button>
+          <button
+            id="graph-zoom-out"
+            type="button"
+            aria-label="Diminuir zoom"
+            class="cursor-pointer rounded-none border border-linha bg-papel-ficha px-2 py-1 text-tinta hover:border-caneta"
+          >
+            −
+          </button>
+          <button
+            id="graph-fit"
+            type="button"
+            class="cursor-pointer rounded-none border border-linha bg-papel-ficha px-2.5 py-1 uppercase tracking-[0.06em] text-tinta hover:border-caneta"
+          >
+            Ajustar
+          </button>
+        </div>
+      </div>
+
+      <div class="relative h-[480px] w-full sm:h-[600px]">
+        <canvas
+          id="roadmap-graph-canvas"
+          class="block h-full w-full touch-none"
+          aria-label="Grafo interativo das trilhas, tags e itens curados"
+        ></canvas>
+      </div>
+
+      <div class="flex flex-col justify-between gap-1 border-t border-linha bg-papel px-4 py-2 font-mono text-[11px] text-tinta-suave sm:flex-row sm:items-center">
+        <p id="graph-hover-info" class="truncate">
+          Clique em uma trilha ou tag para expandir os itens; arraste para mover e use scroll/pinça para zoom.
+        </p>
+        <p id="graph-meta" class="shrink-0"></p>
       </div>
     </section>
 
@@ -420,490 +505,648 @@ const serializedItems = JSON.stringify(allItems).replace(/</g, '\\u003c');
       </div>
     </dialog>
 
+    <script id="roadmap-tracks-store" type="application/json" set:html={JSON.stringify(tracks)}></script>
     <script id="roadmap-store" type="application/json" set:html={serializedItems}></script>
   </div>
 
-  <script is:inline>
-    (() => {
-      function initRoadmaps() {
-        const app = document.getElementById('roadmaps-app');
-        if (!app || app.dataset.bound === '1') return;
-        app.dataset.bound = '1';
+  <script>
+    import { createRoadmapGraph } from '../../scripts/roadmap-graph.js';
 
-        const storeEl = document.getElementById('roadmap-store');
-        const allItems = storeEl ? JSON.parse(storeEl.textContent || '[]') : [];
-        const total = Number(app.dataset.total || allItems.length);
-        const pageSize = Number(app.dataset.pageSize || '30');
+    function initRoadmaps() {
+      const app = document.getElementById('roadmaps-app');
+      if (!app || app.dataset.bound === '1') return;
+      app.dataset.bound = '1';
 
-        const normalize = (str) =>
-          String(str || '')
-            .normalize('NFD')
-            .replace(/[\u0300-\u036f]/g, '')
-            .toLowerCase();
+      const storeEl = document.getElementById('roadmap-store');
+      const tracksEl = document.getElementById('roadmap-tracks-store');
+      const allItems = storeEl ? JSON.parse(storeEl.textContent || '[]') : [];
+      const tracks = tracksEl ? JSON.parse(tracksEl.textContent || '[]') : [];
+      const total = Number(app.dataset.total || allItems.length);
+      const pageSize = Number(app.dataset.pageSize || '30');
 
-        const isValidLink = (raw) => {
-          const s = String(raw || '').trim();
-          if (!s) return false;
-          return s.startsWith('http://') || s.startsWith('https://') || (s.includes('.') && !/\s/.test(s));
+      const normalize = (str) =>
+        String(str || '')
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .toLowerCase();
+
+      const isValidLink = (raw) => {
+        const s = String(raw || '').trim();
+        if (!s) return false;
+        return s.startsWith('http://') || s.startsWith('https://') || (s.includes('.') && !/\s/.test(s));
+      };
+
+      const toHref = (raw) => {
+        const s = String(raw || '').trim();
+        return s.startsWith('http://') || s.startsWith('https://') ? s : `https://${s}`;
+      };
+
+      const itemsById = new Map();
+      const preparedItems = allItems.map((item) => {
+        const idKey = String(item.id);
+        itemsById.set(idKey, item);
+        return {
+          item,
+          tagKeys: new Set((item.tags || []).map((t) => String(t).trim().toLowerCase())),
+          searchText: normalize(
+            [
+              item.title,
+              item.summary,
+              (item.tags || []).join(' '),
+              (item.links || []).join(' '),
+              item.trackName,
+              item.date,
+            ].join(' '),
+          ),
         };
+      });
 
-        const toHref = (raw) => {
-          const s = String(raw || '').trim();
-          return s.startsWith('http://') || s.startsWith('https://') ? s : `https://${s}`;
-        };
+      const trackButtons = Array.from(app.querySelectorAll('[data-track-btn]'));
+      const formatButtons = Array.from(app.querySelectorAll('[data-format-btn]'));
+      const yearButtons = Array.from(app.querySelectorAll('[data-year-btn]'));
+      const viewButtons = Array.from(app.querySelectorAll('[data-view-btn]'));
 
-        // Precompute accent-free search corpus and ID lookup map
-        const itemsById = new Map();
-        const preparedItems = allItems.map((item) => {
-          const idKey = String(item.id);
-          itemsById.set(idKey, item);
-          return {
-            item,
-            searchText: normalize(
-              [
-                item.title,
-                item.summary,
-                (item.tags || []).join(' '),
-                (item.links || []).join(' '),
-                item.trackName,
-                item.date,
-              ].join(' '),
-            ),
-          };
-        });
+      const searchInput = document.getElementById('roadmap-search');
+      const statusEl = document.getElementById('roadmap-status');
+      const resetBtn = document.getElementById('roadmap-reset');
+      const resultsEl = document.getElementById('roadmap-results');
+      const paginationWrap = document.getElementById('roadmap-pagination');
+      const loadMoreBtn = document.getElementById('roadmap-load-more');
+      const emptyEl = document.getElementById('roadmap-empty');
 
-        const trackButtons = Array.from(app.querySelectorAll('[data-track-btn]'));
-        const formatButtons = Array.from(app.querySelectorAll('[data-format-btn]'));
-        const yearButtons = Array.from(app.querySelectorAll('[data-year-btn]'));
-        const viewButtons = Array.from(app.querySelectorAll('[data-view-btn]'));
+      const graphPanel = document.getElementById('roadmap-graph-panel');
+      const graphCanvas = document.getElementById('roadmap-graph-canvas');
+      const graphHoverInfo = document.getElementById('graph-hover-info');
+      const graphMeta = document.getElementById('graph-meta');
+      const graphActiveTagWrap = document.getElementById('graph-active-tag-wrap');
+      const graphActiveTagLabel = document.getElementById('graph-active-tag-label');
+      const graphClearTagBtn = document.getElementById('graph-clear-tag');
+      const graphZoomInBtn = document.getElementById('graph-zoom-in');
+      const graphZoomOutBtn = document.getElementById('graph-zoom-out');
+      const graphFitBtn = document.getElementById('graph-fit');
 
-        const searchInput = document.getElementById('roadmap-search');
-        const statusEl = document.getElementById('roadmap-status');
-        const resetBtn = document.getElementById('roadmap-reset');
-        const resultsEl = document.getElementById('roadmap-results');
-        const paginationWrap = document.getElementById('roadmap-pagination');
-        const loadMoreBtn = document.getElementById('roadmap-load-more');
-        const emptyEl = document.getElementById('roadmap-empty');
+      const dialog = document.getElementById('roadmap-dialog');
+      const closeBtn = document.getElementById('dialog-close');
+      const dialogTrack = document.getElementById('dialog-track');
+      const dialogDate = document.getElementById('dialog-date');
+      const dialogTitle = document.getElementById('dialog-title');
+      const dialogSummary = document.getElementById('dialog-summary');
+      const dialogLinksWrap = document.getElementById('dialog-links-wrap');
+      const dialogLinks = document.getElementById('dialog-links');
+      const dialogTagsWrap = document.getElementById('dialog-tags-wrap');
+      const dialogTags = document.getElementById('dialog-tags');
 
-        const dialog = document.getElementById('roadmap-dialog');
-        const closeBtn = document.getElementById('dialog-close');
-        const dialogTrack = document.getElementById('dialog-track');
-        const dialogDate = document.getElementById('dialog-date');
-        const dialogTitle = document.getElementById('dialog-title');
-        const dialogSummary = document.getElementById('dialog-summary');
-        const dialogLinksWrap = document.getElementById('dialog-links-wrap');
-        const dialogLinks = document.getElementById('dialog-links');
-        const dialogTagsWrap = document.getElementById('dialog-tags-wrap');
-        const dialogTags = document.getElementById('dialog-tags');
+      let activeTrack = 'all';
+      let activeTrackName = '';
+      let activeTag = '';
+      let activeTagLabel = '';
+      let activeFormat = 'all';
+      let activeYear = 'all';
+      let viewMode = 'list';
+      let query = '';
+      let visibleLimit = pageSize;
+      let filteredItems = allItems;
+      let graphApi = null;
 
-        let activeTrack = 'all';
-        let activeTrackName = '';
-        let activeFormat = 'all';
-        let activeYear = 'all';
-        let viewMode = 'list';
-        let query = '';
-        let visibleLimit = pageSize;
-        let filteredItems = allItems;
+      function setChipStyles(buttons, activeVal, attrName) {
+        for (const btn of buttons) {
+          const selected = btn.dataset[attrName] === activeVal;
+          btn.setAttribute('aria-pressed', selected ? 'true' : 'false');
+          btn.classList.toggle('border-tinta', selected);
+          btn.classList.toggle('bg-tinta', selected);
+          btn.classList.toggle('text-papel', selected);
+          btn.classList.toggle('border-linha', !selected);
+          btn.classList.toggle('bg-papel-ficha', !selected);
+          btn.classList.toggle('text-tinta', !selected);
+        }
+      }
 
-        function setChipStyles(buttons, activeVal, attrName) {
-          for (const btn of buttons) {
-            const selected = btn.dataset[attrName] === activeVal;
-            btn.setAttribute('aria-pressed', selected ? 'true' : 'false');
-            btn.classList.toggle('border-tinta', selected);
-            btn.classList.toggle('bg-tinta', selected);
-            btn.classList.toggle('text-papel', selected);
-            btn.classList.toggle('border-linha', !selected);
-            btn.classList.toggle('bg-papel-ficha', !selected);
-            btn.classList.toggle('text-tinta', !selected);
+      function updateTrackStyles() {
+        for (const btn of trackButtons) {
+          const isSelected = btn.dataset.trackBtn === activeTrack;
+          btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+
+          if (btn.dataset.trackBtn === 'all') {
+            btn.classList.toggle('border-tinta', isSelected);
+            btn.classList.toggle('bg-tinta', isSelected);
+            btn.classList.toggle('text-papel', isSelected);
+            btn.classList.toggle('border-linha', !isSelected);
+            btn.classList.toggle('bg-papel-ficha', !isSelected);
+            btn.classList.toggle('text-tinta', !isSelected);
+          } else {
+            btn.classList.toggle('border-tinta', isSelected);
+            btn.classList.toggle('bg-tinta', isSelected);
+            btn.classList.toggle('border-linha', !isSelected);
+            btn.classList.toggle('bg-papel-ficha', !isSelected);
+
+            const titleSpan = btn.querySelector('.font-display');
+            const metaRow = btn.querySelector('.font-mono');
+            if (titleSpan) {
+              titleSpan.classList.toggle('text-papel', isSelected);
+              titleSpan.classList.toggle('text-tinta', !isSelected);
+            }
+            if (metaRow) {
+              metaRow.classList.toggle('text-papel/80', isSelected);
+              metaRow.classList.toggle('text-tinta-suave', !isSelected);
+            }
           }
         }
+      }
 
-        function updateTrackStyles() {
-          for (const btn of trackButtons) {
-            const isSelected = btn.dataset.trackBtn === activeTrack;
-            btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+      function updateViewStyles() {
+        for (const btn of viewButtons) {
+          const selected = btn.dataset.viewBtn === viewMode;
+          btn.setAttribute('aria-pressed', selected ? 'true' : 'false');
+          btn.classList.toggle('bg-tinta', selected);
+          btn.classList.toggle('text-papel', selected);
+          btn.classList.toggle('bg-papel-ficha', !selected);
+          btn.classList.toggle('text-tinta', !selected);
+        }
+      }
 
-            if (btn.dataset.trackBtn === 'all') {
-              btn.classList.toggle('border-tinta', isSelected);
-              btn.classList.toggle('bg-tinta', isSelected);
-              btn.classList.toggle('text-papel', isSelected);
-              btn.classList.toggle('border-linha', !isSelected);
-              btn.classList.toggle('bg-papel-ficha', !isSelected);
-              btn.classList.toggle('text-tinta', !isSelected);
+      function updateTagIndicator() {
+        if (!graphActiveTagWrap || !graphActiveTagLabel) return;
+        if (activeTag) {
+          graphActiveTagWrap.hidden = false;
+          graphActiveTagLabel.textContent = `Tag: ${activeTagLabel || activeTag}`;
+        } else {
+          graphActiveTagWrap.hidden = true;
+          graphActiveTagLabel.textContent = '';
+        }
+      }
+
+      function createListRow(item) {
+        const row = document.createElement('div');
+        row.className = 'flex flex-col gap-1.5 py-2.5 sm:flex-row sm:items-baseline sm:gap-4';
+
+        const time = document.createElement('time');
+        time.setAttribute('datetime', item.date);
+        time.className = 'w-[88px] shrink-0 font-mono text-[11px] text-tinta-suave';
+        time.textContent = item.date;
+        row.appendChild(time);
+
+        const titleBtn = document.createElement('button');
+        titleBtn.type = 'button';
+        titleBtn.dataset.openId = String(item.id);
+        titleBtn.className =
+          'min-w-0 flex-1 cursor-pointer text-left font-display text-[0.98rem] font-medium leading-snug text-tinta hover:text-caneta hover:underline sm:truncate';
+        titleBtn.textContent = item.title;
+        row.appendChild(titleBtn);
+
+        const right = document.createElement('div');
+        right.className = 'flex shrink-0 items-baseline gap-3';
+
+        const tags = (item.tags || []).slice(0, 2);
+        if (tags.length > 0) {
+          const tagsSpan = document.createElement('span');
+          tagsSpan.className = 'font-mono text-[11px] text-tinta-suave';
+          tagsSpan.textContent = tags.join(', ');
+          right.appendChild(tagsSpan);
+        }
+
+        const firstValidLink = (item.links || []).find(isValidLink);
+        if (firstValidLink) {
+          const a = document.createElement('a');
+          a.href = toHref(firstValidLink);
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+          a.title = `Abrir ${firstValidLink}`;
+          a.setAttribute('aria-label', `Abrir link direto de ${item.title}`);
+          a.className = 'font-mono text-xs text-caneta no-underline hover:text-terracota';
+          a.textContent = '↗';
+          right.appendChild(a);
+        }
+
+        row.appendChild(right);
+        return row;
+      }
+
+      function createGridCard(item) {
+        const card = document.createElement('article');
+        card.className =
+          'flex h-full flex-col justify-between rounded-none border border-linha bg-papel-ficha p-4 transition-colors hover:border-caneta';
+
+        const top = document.createElement('div');
+
+        const meta = document.createElement('div');
+        meta.className = 'flex items-baseline justify-between gap-2 font-mono text-[11px] text-tinta-suave';
+
+        const time = document.createElement('time');
+        time.setAttribute('datetime', item.date);
+        time.textContent = item.date;
+        meta.appendChild(time);
+
+        const rightMeta = document.createElement('div');
+        rightMeta.className = 'flex items-baseline gap-2';
+
+        const validLinks = (item.links || []).filter(isValidLink);
+        const countSpan = document.createElement('span');
+        countSpan.textContent = `${validLinks.length} ${validLinks.length === 1 ? 'link' : 'links'}`;
+        rightMeta.appendChild(countSpan);
+
+        if (validLinks[0]) {
+          const a = document.createElement('a');
+          a.href = toHref(validLinks[0]);
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+          a.title = `Abrir ${validLinks[0]}`;
+          a.setAttribute('aria-label', `Abrir link direto de ${item.title}`);
+          a.className = 'text-caneta no-underline hover:text-terracota';
+          a.textContent = '↗';
+          rightMeta.appendChild(a);
+        }
+
+        meta.appendChild(rightMeta);
+        top.appendChild(meta);
+
+        const titleBtn = document.createElement('button');
+        titleBtn.type = 'button';
+        titleBtn.dataset.openId = String(item.id);
+        titleBtn.className =
+          'mt-2 block w-full cursor-pointer text-left font-display text-base font-medium leading-snug text-tinta hover:text-caneta hover:underline';
+        titleBtn.textContent = item.title;
+        top.appendChild(titleBtn);
+
+        card.appendChild(top);
+
+        const tags = (item.tags || []).slice(0, 3);
+        if (tags.length > 0) {
+          const tagRow = document.createElement('div');
+          tagRow.className = 'mt-3 border-t border-linha pt-2 font-mono text-[11px] text-tinta-suave';
+          tagRow.textContent = tags.join(', ');
+          card.appendChild(tagRow);
+        }
+
+        return card;
+      }
+
+      function ensureGraph() {
+        if (graphApi || !graphCanvas) return graphApi;
+        graphApi = createRoadmapGraph({
+          canvas: graphCanvas,
+          tracks,
+          allItems,
+          onSelectTrack(trackIdx, trackName) {
+            if (activeTrack === trackIdx) {
+              activeTrack = 'all';
+              activeTrackName = '';
             } else {
-              btn.classList.toggle('border-tinta', isSelected);
-              btn.classList.toggle('bg-tinta', isSelected);
-              btn.classList.toggle('border-linha', !isSelected);
-              btn.classList.toggle('bg-papel-ficha', !isSelected);
-
-              const titleSpan = btn.querySelector('.font-display');
-              const metaRow = btn.querySelector('.font-mono');
-              if (titleSpan) {
-                titleSpan.classList.toggle('text-papel', isSelected);
-                titleSpan.classList.toggle('text-tinta', !isSelected);
-              }
-              if (metaRow) {
-                metaRow.classList.toggle('text-papel/80', isSelected);
-                metaRow.classList.toggle('text-tinta-suave', !isSelected);
-              }
+              activeTrack = trackIdx;
+              activeTrackName = trackName;
             }
-          }
-        }
-
-        function updateViewStyles() {
-          for (const btn of viewButtons) {
-            const selected = btn.dataset.viewBtn === viewMode;
-            btn.setAttribute('aria-pressed', selected ? 'true' : 'false');
-            btn.classList.toggle('bg-tinta', selected);
-            btn.classList.toggle('text-papel', selected);
-            btn.classList.toggle('bg-papel-ficha', !selected);
-            btn.classList.toggle('text-tinta', !selected);
-          }
-        }
-
-        function createListRow(item) {
-          const row = document.createElement('div');
-          row.className = 'flex flex-col gap-1.5 py-2.5 sm:flex-row sm:items-baseline sm:gap-4';
-
-          const time = document.createElement('time');
-          time.setAttribute('datetime', item.date);
-          time.className = 'w-[88px] shrink-0 font-mono text-[11px] text-tinta-suave';
-          time.textContent = item.date;
-          row.appendChild(time);
-
-          const titleBtn = document.createElement('button');
-          titleBtn.type = 'button';
-          titleBtn.dataset.openId = String(item.id);
-          titleBtn.className =
-            'min-w-0 flex-1 cursor-pointer text-left font-display text-[0.98rem] font-medium leading-snug text-tinta hover:text-caneta hover:underline sm:truncate';
-          titleBtn.textContent = item.title;
-          row.appendChild(titleBtn);
-
-          const right = document.createElement('div');
-          right.className = 'flex shrink-0 items-baseline gap-3';
-
-          const tags = (item.tags || []).slice(0, 2);
-          if (tags.length > 0) {
-            const tagsSpan = document.createElement('span');
-            tagsSpan.className = 'font-mono text-[11px] text-tinta-suave';
-            tagsSpan.textContent = tags.join(', ');
-            right.appendChild(tagsSpan);
-          }
-
-          const firstValidLink = (item.links || []).find(isValidLink);
-          if (firstValidLink) {
-            const a = document.createElement('a');
-            a.href = toHref(firstValidLink);
-            a.target = '_blank';
-            a.rel = 'noopener noreferrer';
-            a.title = `Abrir ${firstValidLink}`;
-            a.setAttribute('aria-label', `Abrir link direto de ${item.title}`);
-            a.className = 'font-mono text-xs text-caneta no-underline hover:text-terracota';
-            a.textContent = '↗';
-            right.appendChild(a);
-          }
-
-          row.appendChild(right);
-          return row;
-        }
-
-        function createGridCard(item) {
-          const card = document.createElement('article');
-          card.className =
-            'flex h-full flex-col justify-between rounded-none border border-linha bg-papel-ficha p-4 transition-colors hover:border-caneta';
-
-          const top = document.createElement('div');
-
-          const meta = document.createElement('div');
-          meta.className = 'flex items-baseline justify-between gap-2 font-mono text-[11px] text-tinta-suave';
-
-          const time = document.createElement('time');
-          time.setAttribute('datetime', item.date);
-          time.textContent = item.date;
-          meta.appendChild(time);
-
-          const rightMeta = document.createElement('div');
-          rightMeta.className = 'flex items-baseline gap-2';
-
-          const validLinks = (item.links || []).filter(isValidLink);
-          const countSpan = document.createElement('span');
-          countSpan.textContent = `${validLinks.length} ${validLinks.length === 1 ? 'link' : 'links'}`;
-          rightMeta.appendChild(countSpan);
-
-          if (validLinks[0]) {
-            const a = document.createElement('a');
-            a.href = toHref(validLinks[0]);
-            a.target = '_blank';
-            a.rel = 'noopener noreferrer';
-            a.title = `Abrir ${validLinks[0]}`;
-            a.setAttribute('aria-label', `Abrir link direto de ${item.title}`);
-            a.className = 'text-caneta no-underline hover:text-terracota';
-            a.textContent = '↗';
-            rightMeta.appendChild(a);
-          }
-
-          meta.appendChild(rightMeta);
-          top.appendChild(meta);
-
-          const titleBtn = document.createElement('button');
-          titleBtn.type = 'button';
-          titleBtn.dataset.openId = String(item.id);
-          titleBtn.className =
-            'mt-2 block w-full cursor-pointer text-left font-display text-base font-medium leading-snug text-tinta hover:text-caneta hover:underline';
-          titleBtn.textContent = item.title;
-          top.appendChild(titleBtn);
-
-          card.appendChild(top);
-
-          const tags = (item.tags || []).slice(0, 3);
-          if (tags.length > 0) {
-            const tagRow = document.createElement('div');
-            tagRow.className = 'mt-3 border-t border-linha pt-2 font-mono text-[11px] text-tinta-suave';
-            tagRow.textContent = tags.join(', ');
-            card.appendChild(tagRow);
-          }
-
-          return card;
-        }
-
-        function renderResults() {
-          if (!resultsEl) return;
-
-          const slice = filteredItems.slice(0, visibleLimit);
-          resultsEl.textContent = '';
-
-          if (slice.length > 0) {
-            const wrapper = document.createElement('div');
-            if (viewMode === 'list') {
-              wrapper.className = 'divide-y divide-linha border-b border-linha';
-              for (const item of slice) {
-                wrapper.appendChild(createListRow(item));
-              }
-            } else {
-              wrapper.className = 'grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3';
-              for (const item of slice) {
-                wrapper.appendChild(createGridCard(item));
-              }
-            }
-            resultsEl.appendChild(wrapper);
-          }
-
-          const remaining = filteredItems.length - slice.length;
-          if (paginationWrap && loadMoreBtn) {
-            if (remaining > 0) {
-              paginationWrap.hidden = false;
-              const nextStep = Math.min(pageSize, remaining);
-              loadMoreBtn.textContent = `Mostrar mais (+${nextStep} · ${remaining} restantes)`;
-            } else {
-              paginationWrap.hidden = true;
-            }
-          }
-
-          if (emptyEl) {
-            emptyEl.hidden = filteredItems.length > 0;
-          }
-
-          const hasFilters =
-            activeTrack !== 'all' || activeFormat !== 'all' || activeYear !== 'all' || query.trim() !== '';
-
-          if (resetBtn) {
-            resetBtn.hidden = !hasFilters;
-          }
-
-          if (statusEl) {
-            const parts = [];
-            if (activeTrack !== 'all' && activeTrackName) parts.push(`"${activeTrackName}"`);
-            if (activeFormat !== 'all') {
-              const label = formatButtons.find((b) => b.dataset.formatBtn === activeFormat)?.textContent?.trim();
-              if (label) parts.push(label);
-            }
-            if (activeYear !== 'all') parts.push(activeYear);
-            if (query.trim()) parts.push(`busca "${query.trim()}"`);
-
-            const suffix = parts.length > 0 ? ` (${parts.join(', ')})` : '';
-            if (filteredItems.length === total && !hasFilters) {
-              statusEl.textContent = `Exibindo ${slice.length} de ${total} itens`;
-            } else {
-              statusEl.textContent = `Exibindo ${slice.length} de ${filteredItems.length} itens encontrados${suffix}`;
-            }
-          }
-        }
-
-        function computeAndRender(resetLimit = true) {
-          if (resetLimit) {
-            visibleLimit = pageSize;
-          }
-
-          const tokens = normalize(query)
-            .split(/\s+/)
-            .filter(Boolean);
-
-          const matched = [];
-          for (const entry of preparedItems) {
-            const item = entry.item;
-            if (activeTrack !== 'all' && String(item.trackIndex) !== activeTrack) continue;
-            if (activeFormat !== 'all' && !(item.formats || []).includes(activeFormat)) continue;
-            if (activeYear !== 'all' && item.year !== activeYear) continue;
-
-            if (tokens.length > 0) {
-              let ok = true;
-              for (const tok of tokens) {
-                if (!entry.searchText.includes(tok)) {
-                  ok = false;
-                  break;
-                }
-              }
-              if (!ok) continue;
-            }
-
-            matched.push(item);
-          }
-
-          filteredItems = matched;
-          renderResults();
-        }
-
-        function openItemDialog(id) {
-          const item = itemsById.get(String(id));
-          if (!item || !dialog) return;
-
-          if (dialogTrack) dialogTrack.textContent = item.trackName || '';
-          if (dialogDate) dialogDate.textContent = item.date || '';
-          if (dialogTitle) dialogTitle.textContent = item.title || '';
-          if (dialogSummary) dialogSummary.textContent = item.summary || '';
-
-          if (dialogLinks && dialogLinksWrap) {
-            dialogLinks.textContent = '';
-            const validLinks = (item.links || []).filter(isValidLink);
-            if (validLinks.length > 0) {
-              dialogLinksWrap.hidden = false;
-              for (const rawLink of validLinks) {
-                const li = document.createElement('li');
-                li.className = 'border-b border-linha pb-2 last:border-b-0 last:pb-0';
-                const a = document.createElement('a');
-                a.href = toHref(rawLink);
-                a.target = '_blank';
-                a.rel = 'noopener noreferrer';
-                a.className = 'break-all underline';
-                a.textContent = rawLink;
-                li.appendChild(a);
-                dialogLinks.appendChild(li);
-              }
-            } else {
-              dialogLinksWrap.hidden = true;
-            }
-          }
-
-          if (dialogTags && dialogTagsWrap) {
-            const tags = item.tags || [];
-            if (tags.length > 0) {
-              dialogTagsWrap.hidden = false;
-              dialogTags.textContent = tags.join(', ');
-            } else {
-              dialogTagsWrap.hidden = true;
-            }
-          }
-
-          if (typeof dialog.showModal === 'function') {
-            dialog.showModal();
-          }
-        }
-
-        app.addEventListener('click', (event) => {
-          const trackBtn = event.target?.closest?.('[data-track-btn]');
-          if (trackBtn) {
-            activeTrack = trackBtn.dataset.trackBtn || 'all';
-            activeTrackName = trackBtn.dataset.trackName || '';
             updateTrackStyles();
             computeAndRender(true);
-            return;
-          }
-
-          const formatBtn = event.target?.closest?.('[data-format-btn]');
-          if (formatBtn) {
-            activeFormat = formatBtn.dataset.formatBtn || 'all';
-            setChipStyles(formatButtons, activeFormat, 'formatBtn');
-            computeAndRender(true);
-            return;
-          }
-
-          const yearBtn = event.target?.closest?.('[data-year-btn]');
-          if (yearBtn) {
-            activeYear = yearBtn.dataset.yearBtn || 'all';
-            setChipStyles(yearButtons, activeYear, 'yearBtn');
-            computeAndRender(true);
-            return;
-          }
-
-          const viewBtn = event.target?.closest?.('[data-view-btn]');
-          if (viewBtn) {
-            const nextView = viewBtn.dataset.viewBtn;
-            if (nextView && nextView !== viewMode) {
-              viewMode = nextView;
-              updateViewStyles();
-              renderResults();
+          },
+          onSelectTag(tagKey, tagLabel) {
+            if (activeTag === tagKey) {
+              activeTag = '';
+              activeTagLabel = '';
+            } else {
+              activeTag = tagKey;
+              activeTagLabel = tagLabel;
             }
-            return;
-          }
-
-          const openTrigger = event.target?.closest?.('[data-open-id]');
-          if (openTrigger) {
-            openItemDialog(openTrigger.dataset.openId);
-          }
+            updateTagIndicator();
+            computeAndRender(true);
+          },
+          onOpenItem(itemId) {
+            openItemDialog(itemId);
+          },
+          onStatusChange(info) {
+            if (!graphMeta) return;
+            if (!info.isFocused) {
+              graphMeta.textContent = `${info.trackCount} trilhas, ${info.tagCount} tags (visão panorâmica)`;
+            } else if (info.truncated) {
+              graphMeta.textContent = `${info.trackCount} trilhas, ${info.tagCount} tags, ${info.shownItems} de ${info.totalMatchedItems} itens`;
+            } else {
+              graphMeta.textContent = `${info.trackCount} trilhas, ${info.tagCount} tags, ${info.shownItems} itens`;
+            }
+          },
+          onHoverChange(node) {
+            if (!graphHoverInfo) return;
+            if (!node) {
+              graphHoverInfo.textContent =
+                'Clique em uma trilha ou tag para expandir os itens; arraste para mover e use scroll/pinça para zoom.';
+              return;
+            }
+            if (node.kind === 'track') {
+              graphHoverInfo.textContent = `Trilha: ${node.label} (${node.count} itens) — clique para filtrar`;
+            } else if (node.kind === 'tag') {
+              graphHoverInfo.textContent = `Tag: ${node.label} (${node.count} itens) — clique para focar subgrafo`;
+            } else {
+              graphHoverInfo.textContent = `${node.date} · ${node.label} — clique para abrir resumo e links`;
+            }
+          },
         });
+        return graphApi;
+      }
 
-        if (searchInput) {
-          let timer;
-          searchInput.addEventListener('input', () => {
-            clearTimeout(timer);
-            timer = setTimeout(() => {
-              query = searchInput.value || '';
-              computeAndRender(true);
-            }, 80);
-          });
-        }
+      function getGraphState() {
+        const hasFilters = activeFormat !== 'all' || activeYear !== 'all' || query.trim() !== '';
+        return {
+          activeTrack,
+          activeTag,
+          hasFilters,
+          filteredItems,
+        };
+      }
 
-        if (loadMoreBtn) {
-          loadMoreBtn.addEventListener('click', () => {
-            visibleLimit += pageSize;
-            renderResults();
-          });
-        }
+      function renderResults() {
+        const hasFilters =
+          activeTrack !== 'all' ||
+          Boolean(activeTag) ||
+          activeFormat !== 'all' ||
+          activeYear !== 'all' ||
+          query.trim() !== '';
 
         if (resetBtn) {
-          resetBtn.addEventListener('click', () => {
-            activeTrack = 'all';
-            activeTrackName = '';
-            activeFormat = 'all';
-            activeYear = 'all';
-            query = '';
-            if (searchInput) searchInput.value = '';
-            updateTrackStyles();
-            setChipStyles(formatButtons, activeFormat, 'formatBtn');
-            setChipStyles(yearButtons, activeYear, 'yearBtn');
-            computeAndRender(true);
-          });
+          resetBtn.hidden = !hasFilters;
         }
 
-        if (closeBtn && dialog) {
-          closeBtn.addEventListener('click', () => dialog.close());
+        const parts = [];
+        if (activeTrack !== 'all' && activeTrackName) parts.push(`"${activeTrackName}"`);
+        if (activeTag) parts.push(activeTagLabel || activeTag);
+        if (activeFormat !== 'all') {
+          const label = formatButtons.find((b) => b.dataset.formatBtn === activeFormat)?.textContent?.trim();
+          if (label) parts.push(label);
+        }
+        if (activeYear !== 'all') parts.push(activeYear);
+        if (query.trim()) parts.push(`busca "${query.trim()}"`);
+        const suffix = parts.length > 0 ? ` (${parts.join(', ')})` : '';
+
+        if (viewMode === 'graph') {
+          if (resultsEl) resultsEl.hidden = true;
+          if (paginationWrap) paginationWrap.hidden = true;
+          if (emptyEl) emptyEl.hidden = filteredItems.length > 0;
+          if (graphPanel) graphPanel.hidden = filteredItems.length === 0;
+
+          if (statusEl) {
+            statusEl.textContent =
+              filteredItems.length === total && !hasFilters
+                ? `Grafo panorâmico de ${total} itens em ${tracks.length} trilhas`
+                : `Subgrafo com ${filteredItems.length} itens encontrados${suffix}`;
+          }
+
+          if (filteredItems.length > 0) {
+            const api = ensureGraph();
+            api?.activate(getGraphState());
+          } else {
+            graphApi?.pause();
+          }
+          return;
         }
 
-        if (dialog) {
-          dialog.addEventListener('click', (event) => {
-            if (event.target === dialog) {
-              dialog.close();
+        // List or Grid mode
+        graphApi?.pause();
+        if (graphPanel) graphPanel.hidden = true;
+        if (resultsEl) resultsEl.hidden = false;
+
+        if (!resultsEl) return;
+
+        const slice = filteredItems.slice(0, visibleLimit);
+        resultsEl.textContent = '';
+
+        if (slice.length > 0) {
+          const wrapper = document.createElement('div');
+          if (viewMode === 'list') {
+            wrapper.className = 'divide-y divide-linha border-b border-linha';
+            for (const item of slice) {
+              wrapper.appendChild(createListRow(item));
             }
-          });
+          } else {
+            wrapper.className = 'grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3';
+            for (const item of slice) {
+              wrapper.appendChild(createGridCard(item));
+            }
+          }
+          resultsEl.appendChild(wrapper);
+        }
+
+        const remaining = filteredItems.length - slice.length;
+        if (paginationWrap && loadMoreBtn) {
+          if (remaining > 0) {
+            paginationWrap.hidden = false;
+            const nextStep = Math.min(pageSize, remaining);
+            loadMoreBtn.textContent = `Mostrar mais (+${nextStep} · ${remaining} restantes)`;
+          } else {
+            paginationWrap.hidden = true;
+          }
+        }
+
+        if (emptyEl) {
+          emptyEl.hidden = filteredItems.length > 0;
+        }
+
+        if (statusEl) {
+          if (filteredItems.length === total && !hasFilters) {
+            statusEl.textContent = `Exibindo ${slice.length} de ${total} itens`;
+          } else {
+            statusEl.textContent = `Exibindo ${slice.length} de ${filteredItems.length} itens encontrados${suffix}`;
+          }
         }
       }
 
-      window.__initRoadmaps = initRoadmaps;
-      initRoadmaps();
-      if (!window.__roadmapsHtmxBound) {
-        window.__roadmapsHtmxBound = true;
-        document.addEventListener('htmx:afterSwap', () => window.__initRoadmaps?.());
+      function computeAndRender(resetLimit = true) {
+        if (resetLimit) {
+          visibleLimit = pageSize;
+        }
+
+        const tokens = normalize(query)
+          .split(/\s+/)
+          .filter(Boolean);
+
+        const matched = [];
+        for (const entry of preparedItems) {
+          const item = entry.item;
+          if (activeTrack !== 'all' && String(item.trackIndex) !== activeTrack) continue;
+          if (activeTag && !entry.tagKeys.has(activeTag)) continue;
+          if (activeFormat !== 'all' && !(item.formats || []).includes(activeFormat)) continue;
+          if (activeYear !== 'all' && item.year !== activeYear) continue;
+
+          if (tokens.length > 0) {
+            let ok = true;
+            for (const tok of tokens) {
+              if (!entry.searchText.includes(tok)) {
+                ok = false;
+                break;
+              }
+            }
+            if (!ok) continue;
+          }
+
+          matched.push(item);
+        }
+
+        filteredItems = matched;
+        renderResults();
       }
-    })();
+
+      function openItemDialog(id) {
+        const item = itemsById.get(String(id));
+        if (!item || !dialog) return;
+
+        if (dialogTrack) dialogTrack.textContent = item.trackName || '';
+        if (dialogDate) dialogDate.textContent = item.date || '';
+        if (dialogTitle) dialogTitle.textContent = item.title || '';
+        if (dialogSummary) dialogSummary.textContent = item.summary || '';
+
+        if (dialogLinks && dialogLinksWrap) {
+          dialogLinks.textContent = '';
+          const validLinks = (item.links || []).filter(isValidLink);
+          if (validLinks.length > 0) {
+            dialogLinksWrap.hidden = false;
+            for (const rawLink of validLinks) {
+              const li = document.createElement('li');
+              li.className = 'border-b border-linha pb-2 last:border-b-0 last:pb-0';
+              const a = document.createElement('a');
+              a.href = toHref(rawLink);
+              a.target = '_blank';
+              a.rel = 'noopener noreferrer';
+              a.className = 'break-all underline';
+              a.textContent = rawLink;
+              li.appendChild(a);
+              dialogLinks.appendChild(li);
+            }
+          } else {
+            dialogLinksWrap.hidden = true;
+          }
+        }
+
+        if (dialogTags && dialogTagsWrap) {
+          const tags = item.tags || [];
+          if (tags.length > 0) {
+            dialogTagsWrap.hidden = false;
+            dialogTags.textContent = tags.join(', ');
+          } else {
+            dialogTagsWrap.hidden = true;
+          }
+        }
+
+        if (typeof dialog.showModal === 'function') {
+          dialog.showModal();
+        }
+      }
+
+      app.addEventListener('click', (event) => {
+        const trackBtn = event.target?.closest?.('[data-track-btn]');
+        if (trackBtn) {
+          activeTrack = trackBtn.dataset.trackBtn || 'all';
+          activeTrackName = trackBtn.dataset.trackName || '';
+          updateTrackStyles();
+          computeAndRender(true);
+          return;
+        }
+
+        const formatBtn = event.target?.closest?.('[data-format-btn]');
+        if (formatBtn) {
+          activeFormat = formatBtn.dataset.formatBtn || 'all';
+          setChipStyles(formatButtons, activeFormat, 'formatBtn');
+          computeAndRender(true);
+          return;
+        }
+
+        const yearBtn = event.target?.closest?.('[data-year-btn]');
+        if (yearBtn) {
+          activeYear = yearBtn.dataset.yearBtn || 'all';
+          setChipStyles(yearButtons, activeYear, 'yearBtn');
+          computeAndRender(true);
+          return;
+        }
+
+        const viewBtn = event.target?.closest?.('[data-view-btn]');
+        if (viewBtn) {
+          const nextView = viewBtn.dataset.viewBtn;
+          if (nextView && nextView !== viewMode) {
+            viewMode = nextView;
+            updateViewStyles();
+            renderResults();
+          }
+          return;
+        }
+
+        const openTrigger = event.target?.closest?.('[data-open-id]');
+        if (openTrigger) {
+          openItemDialog(openTrigger.dataset.openId);
+        }
+      });
+
+      if (searchInput) {
+        let timer;
+        searchInput.addEventListener('input', () => {
+          clearTimeout(timer);
+          timer = setTimeout(() => {
+            query = searchInput.value || '';
+            computeAndRender(true);
+          }, 80);
+        });
+      }
+
+      if (loadMoreBtn) {
+        loadMoreBtn.addEventListener('click', () => {
+          visibleLimit += pageSize;
+          renderResults();
+        });
+      }
+
+      if (resetBtn) {
+        resetBtn.addEventListener('click', () => {
+          activeTrack = 'all';
+          activeTrackName = '';
+          activeTag = '';
+          activeTagLabel = '';
+          activeFormat = 'all';
+          activeYear = 'all';
+          query = '';
+          if (searchInput) searchInput.value = '';
+          updateTrackStyles();
+          updateTagIndicator();
+          setChipStyles(formatButtons, activeFormat, 'formatBtn');
+          setChipStyles(yearButtons, activeYear, 'yearBtn');
+          computeAndRender(true);
+        });
+      }
+
+      if (graphClearTagBtn) {
+        graphClearTagBtn.addEventListener('click', () => {
+          activeTag = '';
+          activeTagLabel = '';
+          updateTagIndicator();
+          computeAndRender(true);
+        });
+      }
+
+      if (graphZoomInBtn) graphZoomInBtn.addEventListener('click', () => graphApi?.zoomIn());
+      if (graphZoomOutBtn) graphZoomOutBtn.addEventListener('click', () => graphApi?.zoomOut());
+      if (graphFitBtn) graphFitBtn.addEventListener('click', () => graphApi?.fit());
+
+      if (closeBtn && dialog) {
+        closeBtn.addEventListener('click', () => dialog.close());
+      }
+
+      if (dialog) {
+        dialog.addEventListener('click', (event) => {
+          if (event.target === dialog) {
+            dialog.close();
+          }
+        });
+      }
+
+      window.__destroyRoadmapGraph = () => {
+        graphApi?.destroy();
+        graphApi = null;
+      };
+    }
+
+    window.__initRoadmaps = initRoadmaps;
+    initRoadmaps();
+
+    if (!window.__roadmapsHtmxBound) {
+      window.__roadmapsHtmxBound = true;
+      document.addEventListener('htmx:beforeSwap', () => {
+        window.__destroyRoadmapGraph?.();
+      });
+      document.addEventListener('htmx:afterSwap', () => {
+        window.__initRoadmaps?.();
+      });
+    }
   </script>
 </BaseLayout>
