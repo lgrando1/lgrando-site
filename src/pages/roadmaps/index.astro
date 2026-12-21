@@ -17,21 +17,64 @@ interface RawTrack {
   items: RawItem[];
 }
 
+type FormatKey = 'livros' | 'cursos' | 'github' | 'artigos' | 'ferramentas';
+
 interface NormalizedItem {
   id: number;
   date: string;
+  year: string;
   title: string;
   summary: string;
   links: string[];
   tags: string[];
   trackIndex: number;
   trackName: string;
+  formats: FormatKey[];
 }
+
+const stripAccents = (value: string): string =>
+  value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
 
 const isValidUrl = (value: string): boolean => {
   const s = value.trim();
   if (!s) return false;
   return s.startsWith('http://') || s.startsWith('https://') || (s.includes('.') && !/\s/.test(s));
+};
+
+const toHref = (value: string): string => {
+  const s = value.trim();
+  return s.startsWith('http://') || s.startsWith('https://') ? s : `https://${s}`;
+};
+
+const classifyFormats = (title: string, tags: string[], links: string[]): FormatKey[] => {
+  const titleAndTags = stripAccents(`${title} ${tags.join(' ')}`);
+  const tagsNorm = stripAccents(tags.join(' '));
+  const linksLower = links.join(' ').toLowerCase();
+
+  const formats: FormatKey[] = [];
+  if (/(?:^|\b|#)(?:livro|livros|book|books|ebook|e-book)\b/.test(titleAndTags)) {
+    formats.push('livros');
+  }
+  if (/(?:^|\b|#)(?:curso|cursos|course|courses|tutorial|tutoriais)\b/.test(titleAndTags)) {
+    formats.push('cursos');
+  }
+  if (linksLower.includes('github.com')) {
+    formats.push('github');
+  }
+  if (
+    linksLower.includes('arxiv.org') ||
+    linksLower.includes('doi.org') ||
+    /#artigos?\b/.test(tagsNorm)
+  ) {
+    formats.push('artigos');
+  }
+  if (formats.length === 0) {
+    formats.push('ferramentas');
+  }
+  return formats;
 };
 
 const tracks = (roadmapData.tracks as RawTrack[]).map((track, index) => ({
@@ -52,38 +95,46 @@ const allItems: NormalizedItem[] = (roadmapData.tracks as RawTrack[])
         .filter(Boolean);
       const cleanTitle = String(item.title ?? '').replace(/\s+/g, ' ').trim();
       const cleanSummary = String(item.summary ?? '').replace(/\s+/g, ' ').trim();
+      const dateStr = String(item.date ?? '').trim();
 
       return {
         id: item.id,
-        date: item.date,
+        date: dateStr,
+        year: dateStr.slice(0, 4),
         title: cleanTitle,
         summary: cleanSummary,
         links: cleanLinks,
         tags: cleanTags,
         trackIndex,
         trackName: track.name,
+        formats: classifyFormats(cleanTitle, cleanTags, cleanLinks),
       };
     }),
   )
   .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.id - a.id));
 
-const itemDetailsMap = Object.fromEntries(
-  allItems.map((item) => [
-    String(item.id),
-    {
-      id: item.id,
-      date: item.date,
-      title: item.title,
-      summary: item.summary,
-      links: item.links,
-      tags: item.tags,
-      trackName: item.trackName,
-    },
-  ]),
-);
-
+const PAGE_SIZE = 30;
+const initialItems = allItems.slice(0, PAGE_SIZE);
 const totalCount = roadmapData.totalItems ?? allItems.length;
-const serializedDetails = JSON.stringify(itemDetailsMap).replace(/</g, '\\u003c');
+
+const formatFilters: { key: 'all' | FormatKey; label: string }[] = [
+  { key: 'all', label: 'Todos' },
+  { key: 'livros', label: 'Livros' },
+  { key: 'cursos', label: 'Cursos' },
+  { key: 'github', label: 'GitHub' },
+  { key: 'artigos', label: 'Artigos' },
+  { key: 'ferramentas', label: 'Ferramentas' },
+];
+
+const yearFilters = [
+  { key: 'all', label: 'Todos' },
+  { key: '2026', label: '2026' },
+  { key: '2025', label: '2025' },
+  { key: '2024', label: '2024' },
+  { key: '2023', label: '2023' },
+];
+
+const serializedItems = JSON.stringify(allItems).replace(/</g, '\\u003c');
 ---
 
 <BaseLayout
@@ -91,7 +142,7 @@ const serializedDetails = JSON.stringify(itemDetailsMap).replace(/</g, '\\u003c'
   description="Acervo estático de trilhas temáticas e links curados do canal @simulacao (2023–2026) sobre IA, Simulação, Ciência de Dados e Programação."
   currentPath="/roadmaps/"
 >
-  <div id="roadmaps-app" data-total={totalCount}>
+  <div id="roadmaps-app" data-total={totalCount} data-page-size={PAGE_SIZE}>
     <!-- Editorial Header -->
     <header class="border-b border-linha pb-5" lang="pt-BR">
       <h1 class="font-display text-3xl font-semibold text-tinta">Roadmaps &amp; Curadoria</h1>
@@ -111,7 +162,6 @@ const serializedDetails = JSON.stringify(itemDetailsMap).replace(/</g, '\\u003c'
 
     <!-- Roadmap.sh-inspired connected track map -->
     <section aria-label="Mapa de trilhas temáticas" class="mt-6 border-b border-linha pb-7" lang="pt-BR">
-      <!-- Root node: ALL -->
       <div class="flex flex-col items-start md:items-center">
         <button
           type="button"
@@ -122,24 +172,19 @@ const serializedDetails = JSON.stringify(itemDetailsMap).replace(/</g, '\\u003c'
           ALL <span class="ml-1.5 opacity-80">({totalCount})</span>
         </button>
 
-        <!-- Vertical stem down to track bus -->
         <div aria-hidden="true" class="ml-6 h-5 w-px bg-linha md:ml-0"></div>
       </div>
 
-      <!-- Desktop horizontal bus bar -->
       <div aria-hidden="true" class="mx-auto hidden w-[88%] border-t border-linha md:block"></div>
 
-      <!-- Track nodes: left-trunk tree on mobile, connected multi-column blocks on desktop -->
       <div class="ml-6 border-l border-linha pl-4 md:ml-0 md:border-l-0 md:pl-0">
         <div class="grid grid-cols-1 gap-3 md:grid-cols-3 lg:grid-cols-4 md:gap-x-3 md:gap-y-4">
           {tracks.map((track) => (
             <div class="relative flex flex-col md:items-stretch">
-              <!-- Mobile horizontal connector from left trunk -->
               <span
                 aria-hidden="true"
                 class="absolute -left-4 top-1/2 h-px w-4 bg-linha md:hidden"
               ></span>
-              <!-- Desktop vertical drop connector -->
               <span
                 aria-hidden="true"
                 class="mx-auto hidden h-4 w-px bg-linha md:block"
@@ -153,8 +198,8 @@ const serializedDetails = JSON.stringify(itemDetailsMap).replace(/</g, '\\u003c'
                 class="group flex h-full w-full cursor-pointer flex-col justify-between rounded-none border border-linha bg-papel-ficha px-3.5 py-3 text-left transition-colors hover:border-caneta"
               >
                 <div class="flex items-baseline justify-between gap-2 font-mono text-[11px] uppercase tracking-[0.08em] text-tinta-suave">
-                  <span data-track-code>{track.code}</span>
-                  <span data-track-count>{track.count} itens</span>
+                  <span>{track.code}</span>
+                  <span>{track.count} itens</span>
                 </div>
                 <span class="mt-1.5 font-display text-[0.98rem] font-medium leading-snug text-tinta">
                   {track.name}
@@ -166,74 +211,162 @@ const serializedDetails = JSON.stringify(itemDetailsMap).replace(/</g, '\\u003c'
       </div>
     </section>
 
-    <!-- Search & status bar -->
-    <section aria-label="Busca e filtros do acervo" class="mt-6" lang="pt-BR">
+    <!-- Search, view toggle, and combinable format/year filters -->
+    <section aria-label="Busca e filtros do acervo" class="mt-6 space-y-4 border-b border-linha pb-5" lang="pt-BR">
       <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div class="w-full sm:max-w-md">
+        <div class="w-full sm:max-w-lg">
           <label
             for="roadmap-search"
             class="block font-mono text-[11px] uppercase tracking-[0.08em] text-tinta-suave"
           >
-            Buscar por título, resumo, tag ou URL
+            Busca inteligente (múltiplas palavras, ignora acentos)
           </label>
           <input
             id="roadmap-search"
             type="search"
             autocomplete="off"
-            placeholder="Ex.: netlogo, rag, python, github.com..."
+            placeholder="Ex.: simulacao python, rag ollama, github livro..."
             class="mt-1.5 w-full rounded-none border border-linha bg-papel px-3 py-2 font-mono text-xs text-tinta placeholder:text-tinta-suave/70 focus:border-caneta focus:outline-none"
           />
         </div>
 
-        <div class="flex flex-wrap items-center justify-between gap-3 sm:justify-end">
-          <p id="roadmap-status" class="font-mono text-xs text-tinta-suave" aria-live="polite">
-            Exibindo {totalCount} de {totalCount} itens
-          </p>
-          <button
-            id="roadmap-reset"
-            type="button"
-            hidden
-            class="cursor-pointer rounded-none border border-linha bg-papel-ficha px-2.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.06em] text-tinta hover:border-caneta hover:text-caneta"
+        <!-- View switcher: Lista (default) / Grade -->
+        <div class="flex items-center justify-between gap-3 sm:justify-end">
+          <div
+            role="group"
+            aria-label="Modo de visualização"
+            class="inline-flex border border-linha"
           >
-            Limpar
-          </button>
+            <button
+              type="button"
+              data-view-btn="list"
+              aria-pressed="true"
+              class="cursor-pointer rounded-none border-r border-linha bg-tinta px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.06em] text-papel transition-colors"
+            >
+              Lista
+            </button>
+            <button
+              type="button"
+              data-view-btn="grid"
+              aria-pressed="false"
+              class="cursor-pointer rounded-none bg-papel-ficha px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.06em] text-tinta transition-colors hover:text-caneta"
+            >
+              Grade
+            </button>
+          </div>
         </div>
+      </div>
+
+      <!-- Format & Year combinable filter chips -->
+      <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar por formato">
+          <span class="mr-1 font-mono text-[11px] uppercase tracking-[0.08em] text-tinta-suave">
+            Formato:
+          </span>
+          {formatFilters.map((f, idx) => (
+            <button
+              type="button"
+              data-format-btn={f.key}
+              aria-pressed={idx === 0 ? 'true' : 'false'}
+              class:list={[
+                'cursor-pointer rounded-none border px-2.5 py-1 font-mono text-[11px] transition-colors',
+                idx === 0
+                  ? 'border-tinta bg-tinta text-papel'
+                  : 'border-linha bg-papel-ficha text-tinta hover:border-caneta hover:text-caneta',
+              ]}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar por ano">
+          <span class="mr-1 font-mono text-[11px] uppercase tracking-[0.08em] text-tinta-suave">
+            Ano:
+          </span>
+          {yearFilters.map((y, idx) => (
+            <button
+              type="button"
+              data-year-btn={y.key}
+              aria-pressed={idx === 0 ? 'true' : 'false'}
+              class:list={[
+                'cursor-pointer rounded-none border px-2.5 py-1 font-mono text-[11px] transition-colors',
+                idx === 0
+                  ? 'border-tinta bg-tinta text-papel'
+                  : 'border-linha bg-papel-ficha text-tinta hover:border-caneta hover:text-caneta',
+              ]}
+            >
+              {y.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <!-- Status & Reset row -->
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+        <p id="roadmap-status" class="font-mono text-xs text-tinta-suave" aria-live="polite">
+          Exibindo {initialItems.length} de {totalCount} itens
+        </p>
+        <button
+          id="roadmap-reset"
+          type="button"
+          hidden
+          class="cursor-pointer rounded-none border border-linha bg-papel-ficha px-2.5 py-1 font-mono text-[11px] uppercase tracking-[0.06em] text-tinta hover:border-caneta hover:text-caneta"
+        >
+          Limpar filtros
+        </button>
       </div>
     </section>
 
-    <!-- Compact editorial cards grid -->
-    <section
-      id="roadmap-grid"
-      aria-label="Itens curados"
-      lang="pt-BR"
-      class="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
-    >
-      {allItems.map((item) => (
-        <button
-          type="button"
-          class="roadmap-card flex h-full cursor-pointer flex-col justify-between rounded-none border border-linha bg-papel-ficha p-4 text-left transition-colors hover:border-caneta focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-caneta"
-          data-card-id={String(item.id)}
-          data-track={String(item.trackIndex)}
-        >
-          <div>
-            <div class="flex items-baseline justify-between gap-2 font-mono text-[11px] text-tinta-suave">
-              <time datetime={item.date}>{item.date}</time>
-              <span class="truncate text-right">{item.links.length} {item.links.length === 1 ? 'link' : 'links'}</span>
-            </div>
-
-            <h2 class="mt-2 font-display text-base font-medium leading-snug text-tinta">
+    <!-- Results container (pre-rendered with first 30 items in compact List view) -->
+    <section id="roadmap-results" aria-label="Itens curados" lang="pt-BR" class="mt-4">
+      <div class="divide-y divide-linha border-b border-linha">
+        {initialItems.map((item) => (
+          <div class="flex flex-col gap-1.5 py-2.5 sm:flex-row sm:items-baseline sm:gap-4">
+            <time datetime={item.date} class="w-[88px] shrink-0 font-mono text-[11px] text-tinta-suave">
+              {item.date}
+            </time>
+            <button
+              type="button"
+              data-open-id={String(item.id)}
+              class="min-w-0 flex-1 cursor-pointer text-left font-display text-[0.98rem] font-medium leading-snug text-tinta hover:text-caneta hover:underline sm:truncate"
+            >
               {item.title}
-            </h2>
-          </div>
-
-          {item.tags.length > 0 && (
-            <div class="mt-3 border-t border-linha pt-2 font-mono text-[11px] text-tinta-suave">
-              {item.tags.slice(0, 3).join(', ')}
+            </button>
+            <div class="flex shrink-0 items-baseline gap-3">
+              {item.tags.length > 0 && (
+                <span class="font-mono text-[11px] text-tinta-suave">
+                  {item.tags.slice(0, 2).join(', ')}
+                </span>
+              )}
+              {item.links[0] && (
+                <a
+                  href={toHref(item.links[0])}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title={`Abrir ${item.links[0]}`}
+                  aria-label={`Abrir link direto de ${item.title}`}
+                  class="font-mono text-xs text-caneta no-underline hover:text-terracota"
+                >
+                  ↗
+                </a>
+              )}
             </div>
-          )}
-        </button>
-      ))}
+          </div>
+        ))}
+      </div>
     </section>
+
+    <!-- Load more pagination control -->
+    <div id="roadmap-pagination" class="mt-6 flex justify-center" lang="pt-BR">
+      <button
+        id="roadmap-load-more"
+        type="button"
+        class="cursor-pointer rounded-none border border-tinta bg-papel-ficha px-5 py-2 font-mono text-xs uppercase tracking-[0.08em] text-tinta transition-colors hover:bg-tinta hover:text-papel"
+      >
+        Mostrar mais (+{PAGE_SIZE} · {totalCount - initialItems.length} restantes)
+      </button>
+    </div>
 
     <p
       id="roadmap-empty"
@@ -287,7 +420,7 @@ const serializedDetails = JSON.stringify(itemDetailsMap).replace(/</g, '\\u003c'
       </div>
     </dialog>
 
-    <script id="roadmap-store" type="application/json" set:html={serializedDetails}></script>
+    <script id="roadmap-store" type="application/json" set:html={serializedItems}></script>
   </div>
 
   <script is:inline>
@@ -298,14 +431,58 @@ const serializedDetails = JSON.stringify(itemDetailsMap).replace(/</g, '\\u003c'
         app.dataset.bound = '1';
 
         const storeEl = document.getElementById('roadmap-store');
-        const itemsById = storeEl ? JSON.parse(storeEl.textContent || '{}') : {};
-        const total = Number(app.dataset.total || '0');
+        const allItems = storeEl ? JSON.parse(storeEl.textContent || '[]') : [];
+        const total = Number(app.dataset.total || allItems.length);
+        const pageSize = Number(app.dataset.pageSize || '30');
+
+        const normalize = (str) =>
+          String(str || '')
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase();
+
+        const isValidLink = (raw) => {
+          const s = String(raw || '').trim();
+          if (!s) return false;
+          return s.startsWith('http://') || s.startsWith('https://') || (s.includes('.') && !/\s/.test(s));
+        };
+
+        const toHref = (raw) => {
+          const s = String(raw || '').trim();
+          return s.startsWith('http://') || s.startsWith('https://') ? s : `https://${s}`;
+        };
+
+        // Precompute accent-free search corpus and ID lookup map
+        const itemsById = new Map();
+        const preparedItems = allItems.map((item) => {
+          const idKey = String(item.id);
+          itemsById.set(idKey, item);
+          return {
+            item,
+            searchText: normalize(
+              [
+                item.title,
+                item.summary,
+                (item.tags || []).join(' '),
+                (item.links || []).join(' '),
+                item.trackName,
+                item.date,
+              ].join(' '),
+            ),
+          };
+        });
 
         const trackButtons = Array.from(app.querySelectorAll('[data-track-btn]'));
-        const cards = Array.from(app.querySelectorAll('[data-card-id]'));
+        const formatButtons = Array.from(app.querySelectorAll('[data-format-btn]'));
+        const yearButtons = Array.from(app.querySelectorAll('[data-year-btn]'));
+        const viewButtons = Array.from(app.querySelectorAll('[data-view-btn]'));
+
         const searchInput = document.getElementById('roadmap-search');
         const statusEl = document.getElementById('roadmap-status');
         const resetBtn = document.getElementById('roadmap-reset');
+        const resultsEl = document.getElementById('roadmap-results');
+        const paginationWrap = document.getElementById('roadmap-pagination');
+        const loadMoreBtn = document.getElementById('roadmap-load-more');
         const emptyEl = document.getElementById('roadmap-empty');
 
         const dialog = document.getElementById('roadmap-dialog');
@@ -321,17 +498,24 @@ const serializedDetails = JSON.stringify(itemDetailsMap).replace(/</g, '\\u003c'
 
         let activeTrack = 'all';
         let activeTrackName = '';
+        let activeFormat = 'all';
+        let activeYear = 'all';
+        let viewMode = 'list';
         let query = '';
+        let visibleLimit = pageSize;
+        let filteredItems = allItems;
 
-        function isValidLink(raw) {
-          const s = String(raw || '').trim();
-          if (!s) return false;
-          return s.startsWith('http://') || s.startsWith('https://') || (s.includes('.') && !/\s/.test(s));
-        }
-
-        function toHref(raw) {
-          const s = String(raw || '').trim();
-          return s.startsWith('http://') || s.startsWith('https://') ? s : `https://${s}`;
+        function setChipStyles(buttons, activeVal, attrName) {
+          for (const btn of buttons) {
+            const selected = btn.dataset[attrName] === activeVal;
+            btn.setAttribute('aria-pressed', selected ? 'true' : 'false');
+            btn.classList.toggle('border-tinta', selected);
+            btn.classList.toggle('bg-tinta', selected);
+            btn.classList.toggle('text-papel', selected);
+            btn.classList.toggle('border-linha', !selected);
+            btn.classList.toggle('bg-papel-ficha', !selected);
+            btn.classList.toggle('text-tinta', !selected);
+          }
         }
 
         function updateTrackStyles() {
@@ -366,58 +550,221 @@ const serializedDetails = JSON.stringify(itemDetailsMap).replace(/</g, '\\u003c'
           }
         }
 
-        const searchIndex = new Map();
-        for (const [id, item] of Object.entries(itemsById)) {
-          searchIndex.set(
-            id,
-            [
-              item.title,
-              item.summary,
-              (item.tags || []).join(' '),
-              (item.links || []).join(' '),
-              item.trackName,
-              item.date,
-            ]
-              .join(' ')
-              .toLowerCase(),
-          );
+        function updateViewStyles() {
+          for (const btn of viewButtons) {
+            const selected = btn.dataset.viewBtn === viewMode;
+            btn.setAttribute('aria-pressed', selected ? 'true' : 'false');
+            btn.classList.toggle('bg-tinta', selected);
+            btn.classList.toggle('text-papel', selected);
+            btn.classList.toggle('bg-papel-ficha', !selected);
+            btn.classList.toggle('text-tinta', !selected);
+          }
         }
 
-        function applyFilters() {
-          const q = query.trim().toLowerCase();
-          let visible = 0;
+        function createListRow(item) {
+          const row = document.createElement('div');
+          row.className = 'flex flex-col gap-1.5 py-2.5 sm:flex-row sm:items-baseline sm:gap-4';
 
-          for (const card of cards) {
-            const matchesTrack = activeTrack === 'all' || card.dataset.track === activeTrack;
-            const blob = searchIndex.get(card.dataset.cardId) || '';
-            const matchesQuery = !q || blob.includes(q);
-            const show = matchesTrack && matchesQuery;
-            card.hidden = !show;
-            if (show) visible += 1;
+          const time = document.createElement('time');
+          time.setAttribute('datetime', item.date);
+          time.className = 'w-[88px] shrink-0 font-mono text-[11px] text-tinta-suave';
+          time.textContent = item.date;
+          row.appendChild(time);
+
+          const titleBtn = document.createElement('button');
+          titleBtn.type = 'button';
+          titleBtn.dataset.openId = String(item.id);
+          titleBtn.className =
+            'min-w-0 flex-1 cursor-pointer text-left font-display text-[0.98rem] font-medium leading-snug text-tinta hover:text-caneta hover:underline sm:truncate';
+          titleBtn.textContent = item.title;
+          row.appendChild(titleBtn);
+
+          const right = document.createElement('div');
+          right.className = 'flex shrink-0 items-baseline gap-3';
+
+          const tags = (item.tags || []).slice(0, 2);
+          if (tags.length > 0) {
+            const tagsSpan = document.createElement('span');
+            tagsSpan.className = 'font-mono text-[11px] text-tinta-suave';
+            tagsSpan.textContent = tags.join(', ');
+            right.appendChild(tagsSpan);
           }
 
-          if (statusEl) {
-            if (activeTrack === 'all' && !q) {
-              statusEl.textContent = `Exibindo ${visible} de ${total} itens`;
-            } else if (activeTrack !== 'all' && !q) {
-              statusEl.textContent = `Exibindo ${visible} itens em "${activeTrackName}"`;
-            } else if (activeTrack === 'all' && q) {
-              statusEl.textContent = `Exibindo ${visible} de ${total} itens para "${query.trim()}"`;
+          const firstValidLink = (item.links || []).find(isValidLink);
+          if (firstValidLink) {
+            const a = document.createElement('a');
+            a.href = toHref(firstValidLink);
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            a.title = `Abrir ${firstValidLink}`;
+            a.setAttribute('aria-label', `Abrir link direto de ${item.title}`);
+            a.className = 'font-mono text-xs text-caneta no-underline hover:text-terracota';
+            a.textContent = '↗';
+            right.appendChild(a);
+          }
+
+          row.appendChild(right);
+          return row;
+        }
+
+        function createGridCard(item) {
+          const card = document.createElement('article');
+          card.className =
+            'flex h-full flex-col justify-between rounded-none border border-linha bg-papel-ficha p-4 transition-colors hover:border-caneta';
+
+          const top = document.createElement('div');
+
+          const meta = document.createElement('div');
+          meta.className = 'flex items-baseline justify-between gap-2 font-mono text-[11px] text-tinta-suave';
+
+          const time = document.createElement('time');
+          time.setAttribute('datetime', item.date);
+          time.textContent = item.date;
+          meta.appendChild(time);
+
+          const rightMeta = document.createElement('div');
+          rightMeta.className = 'flex items-baseline gap-2';
+
+          const validLinks = (item.links || []).filter(isValidLink);
+          const countSpan = document.createElement('span');
+          countSpan.textContent = `${validLinks.length} ${validLinks.length === 1 ? 'link' : 'links'}`;
+          rightMeta.appendChild(countSpan);
+
+          if (validLinks[0]) {
+            const a = document.createElement('a');
+            a.href = toHref(validLinks[0]);
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            a.title = `Abrir ${validLinks[0]}`;
+            a.setAttribute('aria-label', `Abrir link direto de ${item.title}`);
+            a.className = 'text-caneta no-underline hover:text-terracota';
+            a.textContent = '↗';
+            rightMeta.appendChild(a);
+          }
+
+          meta.appendChild(rightMeta);
+          top.appendChild(meta);
+
+          const titleBtn = document.createElement('button');
+          titleBtn.type = 'button';
+          titleBtn.dataset.openId = String(item.id);
+          titleBtn.className =
+            'mt-2 block w-full cursor-pointer text-left font-display text-base font-medium leading-snug text-tinta hover:text-caneta hover:underline';
+          titleBtn.textContent = item.title;
+          top.appendChild(titleBtn);
+
+          card.appendChild(top);
+
+          const tags = (item.tags || []).slice(0, 3);
+          if (tags.length > 0) {
+            const tagRow = document.createElement('div');
+            tagRow.className = 'mt-3 border-t border-linha pt-2 font-mono text-[11px] text-tinta-suave';
+            tagRow.textContent = tags.join(', ');
+            card.appendChild(tagRow);
+          }
+
+          return card;
+        }
+
+        function renderResults() {
+          if (!resultsEl) return;
+
+          const slice = filteredItems.slice(0, visibleLimit);
+          resultsEl.textContent = '';
+
+          if (slice.length > 0) {
+            const wrapper = document.createElement('div');
+            if (viewMode === 'list') {
+              wrapper.className = 'divide-y divide-linha border-b border-linha';
+              for (const item of slice) {
+                wrapper.appendChild(createListRow(item));
+              }
             } else {
-              statusEl.textContent = `Exibindo ${visible} itens em "${activeTrackName}" para "${query.trim()}"`;
+              wrapper.className = 'grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3';
+              for (const item of slice) {
+                wrapper.appendChild(createGridCard(item));
+              }
+            }
+            resultsEl.appendChild(wrapper);
+          }
+
+          const remaining = filteredItems.length - slice.length;
+          if (paginationWrap && loadMoreBtn) {
+            if (remaining > 0) {
+              paginationWrap.hidden = false;
+              const nextStep = Math.min(pageSize, remaining);
+              loadMoreBtn.textContent = `Mostrar mais (+${nextStep} · ${remaining} restantes)`;
+            } else {
+              paginationWrap.hidden = true;
             }
           }
 
-          if (resetBtn) {
-            resetBtn.hidden = activeTrack === 'all' && !q;
-          }
           if (emptyEl) {
-            emptyEl.hidden = visible > 0;
+            emptyEl.hidden = filteredItems.length > 0;
+          }
+
+          const hasFilters =
+            activeTrack !== 'all' || activeFormat !== 'all' || activeYear !== 'all' || query.trim() !== '';
+
+          if (resetBtn) {
+            resetBtn.hidden = !hasFilters;
+          }
+
+          if (statusEl) {
+            const parts = [];
+            if (activeTrack !== 'all' && activeTrackName) parts.push(`"${activeTrackName}"`);
+            if (activeFormat !== 'all') {
+              const label = formatButtons.find((b) => b.dataset.formatBtn === activeFormat)?.textContent?.trim();
+              if (label) parts.push(label);
+            }
+            if (activeYear !== 'all') parts.push(activeYear);
+            if (query.trim()) parts.push(`busca "${query.trim()}"`);
+
+            const suffix = parts.length > 0 ? ` (${parts.join(', ')})` : '';
+            if (filteredItems.length === total && !hasFilters) {
+              statusEl.textContent = `Exibindo ${slice.length} de ${total} itens`;
+            } else {
+              statusEl.textContent = `Exibindo ${slice.length} de ${filteredItems.length} itens encontrados${suffix}`;
+            }
           }
         }
 
+        function computeAndRender(resetLimit = true) {
+          if (resetLimit) {
+            visibleLimit = pageSize;
+          }
+
+          const tokens = normalize(query)
+            .split(/\s+/)
+            .filter(Boolean);
+
+          const matched = [];
+          for (const entry of preparedItems) {
+            const item = entry.item;
+            if (activeTrack !== 'all' && String(item.trackIndex) !== activeTrack) continue;
+            if (activeFormat !== 'all' && !(item.formats || []).includes(activeFormat)) continue;
+            if (activeYear !== 'all' && item.year !== activeYear) continue;
+
+            if (tokens.length > 0) {
+              let ok = true;
+              for (const tok of tokens) {
+                if (!entry.searchText.includes(tok)) {
+                  ok = false;
+                  break;
+                }
+              }
+              if (!ok) continue;
+            }
+
+            matched.push(item);
+          }
+
+          filteredItems = matched;
+          renderResults();
+        }
+
         function openItemDialog(id) {
-          const item = itemsById[id];
+          const item = itemsById.get(String(id));
           if (!item || !dialog) return;
 
           if (dialogTrack) dialogTrack.textContent = item.trackName || '';
@@ -468,13 +815,40 @@ const serializedDetails = JSON.stringify(itemDetailsMap).replace(/</g, '\\u003c'
             activeTrack = trackBtn.dataset.trackBtn || 'all';
             activeTrackName = trackBtn.dataset.trackName || '';
             updateTrackStyles();
-            applyFilters();
+            computeAndRender(true);
             return;
           }
 
-          const card = event.target?.closest?.('[data-card-id]');
-          if (card) {
-            openItemDialog(card.dataset.cardId);
+          const formatBtn = event.target?.closest?.('[data-format-btn]');
+          if (formatBtn) {
+            activeFormat = formatBtn.dataset.formatBtn || 'all';
+            setChipStyles(formatButtons, activeFormat, 'formatBtn');
+            computeAndRender(true);
+            return;
+          }
+
+          const yearBtn = event.target?.closest?.('[data-year-btn]');
+          if (yearBtn) {
+            activeYear = yearBtn.dataset.yearBtn || 'all';
+            setChipStyles(yearButtons, activeYear, 'yearBtn');
+            computeAndRender(true);
+            return;
+          }
+
+          const viewBtn = event.target?.closest?.('[data-view-btn]');
+          if (viewBtn) {
+            const nextView = viewBtn.dataset.viewBtn;
+            if (nextView && nextView !== viewMode) {
+              viewMode = nextView;
+              updateViewStyles();
+              renderResults();
+            }
+            return;
+          }
+
+          const openTrigger = event.target?.closest?.('[data-open-id]');
+          if (openTrigger) {
+            openItemDialog(openTrigger.dataset.openId);
           }
         });
 
@@ -484,8 +858,15 @@ const serializedDetails = JSON.stringify(itemDetailsMap).replace(/</g, '\\u003c'
             clearTimeout(timer);
             timer = setTimeout(() => {
               query = searchInput.value || '';
-              applyFilters();
+              computeAndRender(true);
             }, 80);
+          });
+        }
+
+        if (loadMoreBtn) {
+          loadMoreBtn.addEventListener('click', () => {
+            visibleLimit += pageSize;
+            renderResults();
           });
         }
 
@@ -493,10 +874,14 @@ const serializedDetails = JSON.stringify(itemDetailsMap).replace(/</g, '\\u003c'
           resetBtn.addEventListener('click', () => {
             activeTrack = 'all';
             activeTrackName = '';
+            activeFormat = 'all';
+            activeYear = 'all';
             query = '';
             if (searchInput) searchInput.value = '';
             updateTrackStyles();
-            applyFilters();
+            setChipStyles(formatButtons, activeFormat, 'formatBtn');
+            setChipStyles(yearButtons, activeYear, 'yearBtn');
+            computeAndRender(true);
           });
         }
 
