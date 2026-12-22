@@ -10,7 +10,8 @@
     "build": "astro build",
     "preview": "astro preview",
     "astro": "astro",
-    "update:metrics": "node scripts/fetch-metrics.mjs"
+    "update:metrics": "node scripts/fetch-metrics.mjs",
+    "update:roadmaps": "node scripts/sanitize-roadmap.mjs"
   },
   "dependencies": {
     "@astrojs/markdown-remark": "^7.4.0",

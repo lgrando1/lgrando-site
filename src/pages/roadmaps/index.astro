@@ -2,12 +2,26 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import roadmapData from '../../data/roadmap_data.json';
 
+interface VerifiedLink {
+  url: string;
+  canonical_url: string;
+  title: string;
+  state: 'ok' | 'review';
+  mentions: number;
+}
+
 interface RawItem {
   id: number;
   date: string;
   title: string;
+  verifiedTitle?: string;
   summary: string;
+  canonical_url?: string;
+  mentions?: number;
+  state?: 'ok' | 'review';
+  essential?: boolean;
   links?: string[];
+  verifiedLinks?: VerifiedLink[];
   tags?: string[];
 }
 
@@ -24,8 +38,13 @@ interface NormalizedItem {
   date: string;
   year: string;
   title: string;
+  verifiedTitle: string;
   summary: string;
+  canonicalUrl: string;
+  mentions: number;
+  essential: boolean;
   links: string[];
+  verifiedLinks: VerifiedLink[];
   tags: string[];
   trackIndex: number;
   trackName: string;
@@ -49,8 +68,13 @@ const toHref = (value: string): string => {
   return s.startsWith('http://') || s.startsWith('https://') ? s : `https://${s}`;
 };
 
-const classifyFormats = (title: string, tags: string[], links: string[]): FormatKey[] => {
-  const titleAndTags = stripAccents(`${title} ${tags.join(' ')}`);
+const classifyFormats = (
+  title: string,
+  verifiedTitle: string,
+  tags: string[],
+  links: string[],
+): FormatKey[] => {
+  const titleAndTags = stripAccents(`${title} ${verifiedTitle} ${tags.join(' ')}`);
   const tagsNorm = stripAccents(tags.join(' '));
   const linksLower = links.join(' ').toLowerCase();
 
@@ -77,45 +101,72 @@ const classifyFormats = (title: string, tags: string[], links: string[]): Format
   return formats;
 };
 
-const tracks = (roadmapData.tracks as RawTrack[]).map((track, index) => ({
-  index,
-  code: String(index + 1).padStart(2, '0'),
-  name: track.name,
-  count: track.count,
-}));
+const isDistinctVerifiedTitle = (title: string, verifiedTitle: string): boolean => {
+  if (!verifiedTitle) return false;
+  const a = stripAccents(title).slice(0, 36);
+  const b = stripAccents(verifiedTitle).slice(0, 36);
+  return a !== b;
+};
 
-const allItems: NormalizedItem[] = (roadmapData.tracks as RawTrack[])
+// Keep only state === "ok" items visible by default (items demoted to "review" stay hidden)
+const rawTracks = roadmapData.tracks as RawTrack[];
+
+const tracks = rawTracks.map((track, index) => {
+  const okCount = track.items.filter((it) => (it.state ?? 'ok') === 'ok').length;
+  return {
+    index,
+    code: String(index + 1).padStart(2, '0'),
+    name: track.name,
+    count: okCount,
+  };
+});
+
+const allItems: NormalizedItem[] = rawTracks
   .flatMap((track, trackIndex) =>
-    track.items.map((item) => {
-      const cleanLinks = (item.links ?? [])
-        .map((lk) => String(lk).trim())
-        .filter(isValidUrl);
-      const cleanTags = (item.tags ?? [])
-        .map((tg) => String(tg).trim())
-        .filter(Boolean);
-      const cleanTitle = String(item.title ?? '').replace(/\s+/g, ' ').trim();
-      const cleanSummary = String(item.summary ?? '').replace(/\s+/g, ' ').trim();
-      const dateStr = String(item.date ?? '').trim();
+    track.items
+      .filter((item) => (item.state ?? 'ok') === 'ok')
+      .map((item) => {
+        const cleanVerifiedLinks = (item.verifiedLinks ?? []).filter(
+          (vl) => vl.state === 'ok' && isValidUrl(vl.url),
+        );
+        const cleanLinks =
+          cleanVerifiedLinks.length > 0
+            ? cleanVerifiedLinks.map((vl) => vl.url.trim())
+            : (item.links ?? []).map((lk) => String(lk).trim()).filter(isValidUrl);
 
-      return {
-        id: item.id,
-        date: dateStr,
-        year: dateStr.slice(0, 4),
-        title: cleanTitle,
-        summary: cleanSummary,
-        links: cleanLinks,
-        tags: cleanTags,
-        trackIndex,
-        trackName: track.name,
-        formats: classifyFormats(cleanTitle, cleanTags, cleanLinks),
-      };
-    }),
+        const cleanTags = (item.tags ?? [])
+          .map((tg) => String(tg).trim())
+          .filter(Boolean);
+        const cleanTitle = String(item.title ?? '').replace(/\s+/g, ' ').trim();
+        const cleanVerifiedTitle = String(item.verifiedTitle ?? '').replace(/\s+/g, ' ').trim();
+        const cleanSummary = String(item.summary ?? '').replace(/\s+/g, ' ').trim();
+        const dateStr = String(item.date ?? '').trim();
+
+        return {
+          id: item.id,
+          date: dateStr,
+          year: dateStr.slice(0, 4),
+          title: cleanTitle,
+          verifiedTitle: cleanVerifiedTitle,
+          summary: cleanSummary,
+          canonicalUrl: String(item.canonical_url ?? cleanLinks[0] ?? '').trim(),
+          mentions: typeof item.mentions === 'number' && item.mentions > 0 ? item.mentions : 1,
+          essential: Boolean(item.essential),
+          links: cleanLinks,
+          verifiedLinks: cleanVerifiedLinks,
+          tags: cleanTags,
+          trackIndex,
+          trackName: track.name,
+          formats: classifyFormats(cleanTitle, cleanVerifiedTitle, cleanTags, cleanLinks),
+        };
+      }),
   )
   .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.id - a.id));
 
 const PAGE_SIZE = 30;
 const initialItems = allItems.slice(0, PAGE_SIZE);
-const totalCount = roadmapData.totalItems ?? allItems.length;
+const totalCount = allItems.length;
+const essentialCount = allItems.filter((item) => item.essential).length;
 
 const formatFilters: { key: 'all' | FormatKey; label: string }[] = [
   { key: 'all', label: 'Todos' },
@@ -135,11 +186,12 @@ const yearFilters = [
 ];
 
 const serializedItems = JSON.stringify(allItems).replace(/</g, '\\u003c');
+const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
 ---
 
 <BaseLayout
   title="Roadmaps & Curadoria"
-  description="Acervo estático de trilhas temáticas e links curados do canal @simulacao (2023–2026) sobre IA, Simulação, Ciência de Dados e Programação."
+  description="Acervo estático de trilhas temáticas e links verificados do canal @simulacao (2023–2026) sobre IA, Simulação, Ciência de Dados e Programação."
   currentPath="/roadmaps/"
 >
   <div id="roadmaps-app" data-total={totalCount} data-page-size={PAGE_SIZE}>
@@ -147,7 +199,7 @@ const serializedItems = JSON.stringify(allItems).replace(/</g, '\\u003c');
     <header class="border-b border-linha pb-5" lang="pt-BR">
       <h1 class="font-display text-3xl font-semibold text-tinta">Roadmaps &amp; Curadoria</h1>
       <p class="mt-2 max-w-3xl text-tinta-suave">
-        Acervo de links curados do canal{' '}
+        Acervo de links verificados do canal{' '}
         <a
           href="https://t.me/s/simulacao"
           target="_blank"
@@ -211,7 +263,7 @@ const serializedItems = JSON.stringify(allItems).replace(/</g, '\\u003c');
       </div>
     </section>
 
-    <!-- Search, view toggle, and combinable format/year filters -->
+    <!-- Search, view toggle, Essenciais quick filter, and combinable format/year filters -->
     <section aria-label="Busca e filtros do acervo" class="mt-6 space-y-4 border-b border-linha pb-5" lang="pt-BR">
       <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div class="w-full sm:max-w-lg">
@@ -231,7 +283,17 @@ const serializedItems = JSON.stringify(allItems).replace(/</g, '\\u003c');
         </div>
 
         <!-- View switcher: Lista (default) / Grade / Grafo -->
-        <div class="flex items-center justify-between gap-3 sm:justify-end">
+        <div class="flex flex-wrap items-center justify-between gap-2.5 sm:justify-end">
+          <button
+            type="button"
+            id="roadmap-essentials-btn"
+            aria-pressed="false"
+            title="Links com 2+ menções ou domínios perenes verificados"
+            class="cursor-pointer rounded-none border border-linha bg-papel-ficha px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.06em] text-tinta transition-colors hover:border-terracota hover:text-terracota"
+          >
+            Essenciais ({essentialCount})
+          </button>
+
           <div
             role="group"
             aria-label="Modo de visualização"
@@ -313,7 +375,7 @@ const serializedItems = JSON.stringify(allItems).replace(/</g, '\\u003c');
       <!-- Status & Reset row -->
       <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
         <p id="roadmap-status" class="font-mono text-xs text-tinta-suave" aria-live="polite">
-          Exibindo {initialItems.length} de {totalCount} itens
+          Exibindo {initialItems.length} de {totalCount} itens verificados
         </p>
         <button
           id="roadmap-reset"
@@ -326,7 +388,7 @@ const serializedItems = JSON.stringify(allItems).replace(/</g, '\\u003c');
       </div>
     </section>
 
-    <!-- Interactive Obsidian-style Force Graph panel (hidden until Grafo view is active) -->
+    <!-- Interactive Obsidian-style Force Graph panel -->
     <section
       id="roadmap-graph-panel"
       hidden
@@ -403,42 +465,60 @@ const serializedItems = JSON.stringify(allItems).replace(/</g, '\\u003c');
       </div>
     </section>
 
-    <!-- Results container (pre-rendered with first 30 items in compact List view) -->
+    <!-- Results container (pre-rendered with first 30 verified items in compact List view) -->
     <section id="roadmap-results" aria-label="Itens curados" lang="pt-BR" class="mt-4">
       <div class="divide-y divide-linha border-b border-linha">
-        {initialItems.map((item) => (
-          <div class="flex flex-col gap-1.5 py-2.5 sm:flex-row sm:items-baseline sm:gap-4">
-            <time datetime={item.date} class="w-[88px] shrink-0 font-mono text-[11px] text-tinta-suave">
-              {item.date}
-            </time>
-            <button
-              type="button"
-              data-open-id={String(item.id)}
-              class="min-w-0 flex-1 cursor-pointer text-left font-display text-[0.98rem] font-medium leading-snug text-tinta hover:text-caneta hover:underline sm:truncate"
-            >
-              {item.title}
-            </button>
-            <div class="flex shrink-0 items-baseline gap-3">
-              {item.tags.length > 0 && (
-                <span class="font-mono text-[11px] text-tinta-suave">
-                  {item.tags.slice(0, 2).join(', ')}
-                </span>
-              )}
-              {item.links[0] && (
-                <a
-                  href={toHref(item.links[0])}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  title={`Abrir ${item.links[0]}`}
-                  aria-label={`Abrir link direto de ${item.title}`}
-                  class="font-mono text-xs text-caneta no-underline hover:text-terracota"
+        {initialItems.map((item) => {
+          const showVerified = isDistinctVerifiedTitle(item.title, item.verifiedTitle);
+          return (
+            <div class="flex flex-col gap-1.5 py-2.5 sm:flex-row sm:items-baseline sm:gap-4">
+              <div class="flex w-[124px] shrink-0 items-baseline gap-2 font-mono text-[11px] text-tinta-suave">
+                <time datetime={item.date}>{item.date}</time>
+                {item.mentions > 1 && (
+                  <span
+                    class="font-medium text-terracota"
+                    title={`${item.mentions} menções no canal`}
+                  >
+                    {item.mentions}×
+                  </span>
+                )}
+              </div>
+              <div class="min-w-0 flex-1">
+                <button
+                  type="button"
+                  data-open-id={String(item.id)}
+                  class="block max-w-full cursor-pointer text-left font-display text-[0.98rem] font-medium leading-snug text-tinta hover:text-caneta hover:underline sm:truncate"
                 >
-                  ↗
-                </a>
-              )}
+                  {item.title}
+                </button>
+                {showVerified && (
+                  <p class="mt-0.5 truncate font-mono text-[11px] text-tinta-suave">
+                    {item.verifiedTitle}
+                  </p>
+                )}
+              </div>
+              <div class="flex shrink-0 items-baseline gap-3">
+                {item.tags.length > 0 && (
+                  <span class="font-mono text-[11px] text-tinta-suave">
+                    {item.tags.slice(0, 2).join(', ')}
+                  </span>
+                )}
+                {item.links[0] && (
+                  <a
+                    href={toHref(item.links[0])}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title={`Abrir ${item.links[0]}`}
+                    aria-label={`Abrir link direto de ${item.verifiedTitle || item.title}`}
+                    class="font-mono text-xs text-caneta no-underline hover:text-terracota"
+                  >
+                    ↗
+                  </a>
+                )}
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </section>
 
@@ -472,7 +552,7 @@ const serializedItems = JSON.stringify(allItems).replace(/</g, '\\u003c');
       <div class="flex items-start justify-between gap-4 border-b border-linha bg-papel-ficha px-5 py-4">
         <div class="min-w-0 font-mono text-[11px] uppercase tracking-[0.08em] text-tinta-suave">
           <p id="dialog-track" class="text-terracota"></p>
-          <p id="dialog-date" class="mt-0.5"></p>
+          <p id="dialog-meta-line" class="mt-0.5"></p>
         </div>
         <button
           id="dialog-close"
@@ -486,14 +566,20 @@ const serializedItems = JSON.stringify(allItems).replace(/</g, '\\u003c');
       <div class="flex-1 overflow-y-auto px-5 py-5">
         <h2 id="dialog-title" class="font-display text-2xl font-semibold leading-snug text-tinta"></h2>
 
+        <p
+          id="dialog-verified-title"
+          hidden
+          class="mt-2 border-l-2 border-caneta bg-papel-ficha px-3 py-1.5 font-mono text-xs text-tinta"
+        ></p>
+
         <div class="mt-4 border-t border-linha pt-4">
           <h3 class="font-display text-base font-semibold text-tinta">Resumo</h3>
           <p id="dialog-summary" class="mt-2 leading-relaxed text-tinta"></p>
         </div>
 
         <div id="dialog-links-wrap" class="mt-5 border-t border-linha pt-4">
-          <h3 class="font-display text-base font-semibold text-tinta">Links de referência</h3>
-          <ul id="dialog-links" class="mt-2.5 space-y-2 font-mono text-xs"></ul>
+          <h3 class="font-display text-base font-semibold text-tinta">Links verificados</h3>
+          <ul id="dialog-links" class="mt-2.5 space-y-2.5 font-mono text-xs"></ul>
         </div>
 
         <div id="dialog-tags-wrap" class="mt-5 border-t border-linha pt-4">
@@ -505,7 +591,7 @@ const serializedItems = JSON.stringify(allItems).replace(/</g, '\\u003c');
       </div>
     </dialog>
 
-    <script id="roadmap-tracks-store" type="application/json" set:html={JSON.stringify(tracks)}></script>
+    <script id="roadmap-tracks-store" type="application/json" set:html={serializedTracks}></script>
     <script id="roadmap-store" type="application/json" set:html={serializedItems}></script>
   </div>
 
@@ -541,19 +627,29 @@ const serializedItems = JSON.stringify(allItems).replace(/</g, '\\u003c');
         return s.startsWith('http://') || s.startsWith('https://') ? s : `https://${s}`;
       };
 
+      const isDistinctVerifiedTitle = (title, verifiedTitle) => {
+        if (!verifiedTitle) return false;
+        return normalize(title).slice(0, 36) !== normalize(verifiedTitle).slice(0, 36);
+      };
+
       const itemsById = new Map();
       const preparedItems = allItems.map((item) => {
         const idKey = String(item.id);
         itemsById.set(idKey, item);
+        const linkTitles = (item.verifiedLinks || []).map((vl) => vl.title || '').join(' ');
+        const canonicalUrls = (item.verifiedLinks || []).map((vl) => vl.canonical_url || '').join(' ');
         return {
           item,
           tagKeys: new Set((item.tags || []).map((t) => String(t).trim().toLowerCase())),
           searchText: normalize(
             [
               item.title,
+              item.verifiedTitle,
+              linkTitles,
               item.summary,
               (item.tags || []).join(' '),
               (item.links || []).join(' '),
+              canonicalUrls,
               item.trackName,
               item.date,
             ].join(' '),
@@ -565,6 +661,7 @@ const serializedItems = JSON.stringify(allItems).replace(/</g, '\\u003c');
       const formatButtons = Array.from(app.querySelectorAll('[data-format-btn]'));
       const yearButtons = Array.from(app.querySelectorAll('[data-year-btn]'));
       const viewButtons = Array.from(app.querySelectorAll('[data-view-btn]'));
+      const essentialsBtn = document.getElementById('roadmap-essentials-btn');
 
       const searchInput = document.getElementById('roadmap-search');
       const statusEl = document.getElementById('roadmap-status');
@@ -588,8 +685,9 @@ const serializedItems = JSON.stringify(allItems).replace(/</g, '\\u003c');
       const dialog = document.getElementById('roadmap-dialog');
       const closeBtn = document.getElementById('dialog-close');
       const dialogTrack = document.getElementById('dialog-track');
-      const dialogDate = document.getElementById('dialog-date');
+      const dialogMetaLine = document.getElementById('dialog-meta-line');
       const dialogTitle = document.getElementById('dialog-title');
+      const dialogVerifiedTitle = document.getElementById('dialog-verified-title');
       const dialogSummary = document.getElementById('dialog-summary');
       const dialogLinksWrap = document.getElementById('dialog-links-wrap');
       const dialogLinks = document.getElementById('dialog-links');
@@ -602,6 +700,7 @@ const serializedItems = JSON.stringify(allItems).replace(/</g, '\\u003c');
       let activeTagLabel = '';
       let activeFormat = 'all';
       let activeYear = 'all';
+      let onlyEssentials = false;
       let viewMode = 'list';
       let query = '';
       let visibleLimit = pageSize;
@@ -619,6 +718,17 @@ const serializedItems = JSON.stringify(allItems).replace(/</g, '\\u003c');
           btn.classList.toggle('bg-papel-ficha', !selected);
           btn.classList.toggle('text-tinta', !selected);
         }
+      }
+
+      function updateEssentialsStyle() {
+        if (!essentialsBtn) return;
+        essentialsBtn.setAttribute('aria-pressed', onlyEssentials ? 'true' : 'false');
+        essentialsBtn.classList.toggle('border-terracota', onlyEssentials);
+        essentialsBtn.classList.toggle('bg-terracota', onlyEssentials);
+        essentialsBtn.classList.toggle('text-papel', onlyEssentials);
+        essentialsBtn.classList.toggle('border-linha', !onlyEssentials);
+        essentialsBtn.classList.toggle('bg-papel-ficha', !onlyEssentials);
+        essentialsBtn.classList.toggle('text-tinta', !onlyEssentials);
       }
 
       function updateTrackStyles() {
@@ -679,19 +789,42 @@ const serializedItems = JSON.stringify(allItems).replace(/</g, '\\u003c');
         const row = document.createElement('div');
         row.className = 'flex flex-col gap-1.5 py-2.5 sm:flex-row sm:items-baseline sm:gap-4';
 
+        const left = document.createElement('div');
+        left.className = 'flex w-[124px] shrink-0 items-baseline gap-2 font-mono text-[11px] text-tinta-suave';
+
         const time = document.createElement('time');
         time.setAttribute('datetime', item.date);
-        time.className = 'w-[88px] shrink-0 font-mono text-[11px] text-tinta-suave';
         time.textContent = item.date;
-        row.appendChild(time);
+        left.appendChild(time);
+
+        if (item.mentions > 1) {
+          const m = document.createElement('span');
+          m.className = 'font-medium text-terracota';
+          m.title = `${item.mentions} menções no canal`;
+          m.textContent = `${item.mentions}×`;
+          left.appendChild(m);
+        }
+        row.appendChild(left);
+
+        const middle = document.createElement('div');
+        middle.className = 'min-w-0 flex-1';
 
         const titleBtn = document.createElement('button');
         titleBtn.type = 'button';
         titleBtn.dataset.openId = String(item.id);
         titleBtn.className =
-          'min-w-0 flex-1 cursor-pointer text-left font-display text-[0.98rem] font-medium leading-snug text-tinta hover:text-caneta hover:underline sm:truncate';
+          'block max-w-full cursor-pointer text-left font-display text-[0.98rem] font-medium leading-snug text-tinta hover:text-caneta hover:underline sm:truncate';
         titleBtn.textContent = item.title;
-        row.appendChild(titleBtn);
+        middle.appendChild(titleBtn);
+
+        if (isDistinctVerifiedTitle(item.title, item.verifiedTitle)) {
+          const sub = document.createElement('p');
+          sub.className = 'mt-0.5 truncate font-mono text-[11px] text-tinta-suave';
+          sub.textContent = item.verifiedTitle;
+          middle.appendChild(sub);
+        }
+
+        row.appendChild(middle);
 
         const right = document.createElement('div');
         right.className = 'flex shrink-0 items-baseline gap-3';
@@ -711,7 +844,7 @@ const serializedItems = JSON.stringify(allItems).replace(/</g, '\\u003c');
           a.target = '_blank';
           a.rel = 'noopener noreferrer';
           a.title = `Abrir ${firstValidLink}`;
-          a.setAttribute('aria-label', `Abrir link direto de ${item.title}`);
+          a.setAttribute('aria-label', `Abrir link direto de ${item.verifiedTitle || item.title}`);
           a.className = 'font-mono text-xs text-caneta no-underline hover:text-terracota';
           a.textContent = '↗';
           right.appendChild(a);
@@ -731,10 +864,23 @@ const serializedItems = JSON.stringify(allItems).replace(/</g, '\\u003c');
         const meta = document.createElement('div');
         meta.className = 'flex items-baseline justify-between gap-2 font-mono text-[11px] text-tinta-suave';
 
+        const leftMeta = document.createElement('div');
+        leftMeta.className = 'flex items-baseline gap-2';
+
         const time = document.createElement('time');
         time.setAttribute('datetime', item.date);
         time.textContent = item.date;
-        meta.appendChild(time);
+        leftMeta.appendChild(time);
+
+        if (item.mentions > 1) {
+          const m = document.createElement('span');
+          m.className = 'font-medium text-terracota';
+          m.title = `${item.mentions} menções no canal`;
+          m.textContent = `${item.mentions}×`;
+          leftMeta.appendChild(m);
+        }
+
+        meta.appendChild(leftMeta);
 
         const rightMeta = document.createElement('div');
         rightMeta.className = 'flex items-baseline gap-2';
@@ -750,7 +896,7 @@ const serializedItems = JSON.stringify(allItems).replace(/</g, '\\u003c');
           a.target = '_blank';
           a.rel = 'noopener noreferrer';
           a.title = `Abrir ${validLinks[0]}`;
-          a.setAttribute('aria-label', `Abrir link direto de ${item.title}`);
+          a.setAttribute('aria-label', `Abrir link direto de ${item.verifiedTitle || item.title}`);
           a.className = 'text-caneta no-underline hover:text-terracota';
           a.textContent = '↗';
           rightMeta.appendChild(a);
@@ -766,6 +912,13 @@ const serializedItems = JSON.stringify(allItems).replace(/</g, '\\u003c');
           'mt-2 block w-full cursor-pointer text-left font-display text-base font-medium leading-snug text-tinta hover:text-caneta hover:underline';
         titleBtn.textContent = item.title;
         top.appendChild(titleBtn);
+
+        if (isDistinctVerifiedTitle(item.title, item.verifiedTitle)) {
+          const sub = document.createElement('p');
+          sub.className = 'mt-1.5 font-mono text-[11px] leading-snug text-tinta-suave';
+          sub.textContent = item.verifiedTitle;
+          top.appendChild(sub);
+        }
 
         card.appendChild(top);
 
@@ -841,7 +994,8 @@ const serializedItems = JSON.stringify(allItems).replace(/</g, '\\u003c');
       }
 
       function getGraphState() {
-        const hasFilters = activeFormat !== 'all' || activeYear !== 'all' || query.trim() !== '';
+        const hasFilters =
+          onlyEssentials || activeFormat !== 'all' || activeYear !== 'all' || query.trim() !== '';
         return {
           activeTrack,
           activeTag,
@@ -854,6 +1008,7 @@ const serializedItems = JSON.stringify(allItems).replace(/</g, '\\u003c');
         const hasFilters =
           activeTrack !== 'all' ||
           Boolean(activeTag) ||
+          onlyEssentials ||
           activeFormat !== 'all' ||
           activeYear !== 'all' ||
           query.trim() !== '';
@@ -864,6 +1019,7 @@ const serializedItems = JSON.stringify(allItems).replace(/</g, '\\u003c');
 
         const parts = [];
         if (activeTrack !== 'all' && activeTrackName) parts.push(`"${activeTrackName}"`);
+        if (onlyEssentials) parts.push('Essenciais');
         if (activeTag) parts.push(activeTagLabel || activeTag);
         if (activeFormat !== 'all') {
           const label = formatButtons.find((b) => b.dataset.formatBtn === activeFormat)?.textContent?.trim();
@@ -882,7 +1038,7 @@ const serializedItems = JSON.stringify(allItems).replace(/</g, '\\u003c');
           if (statusEl) {
             statusEl.textContent =
               filteredItems.length === total && !hasFilters
-                ? `Grafo panorâmico de ${total} itens em ${tracks.length} trilhas`
+                ? `Grafo panorâmico de ${total} itens verificados em ${tracks.length} trilhas`
                 : `Subgrafo com ${filteredItems.length} itens encontrados${suffix}`;
           }
 
@@ -895,7 +1051,6 @@ const serializedItems = JSON.stringify(allItems).replace(/</g, '\\u003c');
           return;
         }
 
-        // List or Grid mode
         graphApi?.pause();
         if (graphPanel) graphPanel.hidden = true;
         if (resultsEl) resultsEl.hidden = false;
@@ -938,7 +1093,7 @@ const serializedItems = JSON.stringify(allItems).replace(/</g, '\\u003c');
 
         if (statusEl) {
           if (filteredItems.length === total && !hasFilters) {
-            statusEl.textContent = `Exibindo ${slice.length} de ${total} itens`;
+            statusEl.textContent = `Exibindo ${slice.length} de ${total} itens verificados`;
           } else {
             statusEl.textContent = `Exibindo ${slice.length} de ${filteredItems.length} itens encontrados${suffix}`;
           }
@@ -958,6 +1113,7 @@ const serializedItems = JSON.stringify(allItems).replace(/</g, '\\u003c');
         for (const entry of preparedItems) {
           const item = entry.item;
           if (activeTrack !== 'all' && String(item.trackIndex) !== activeTrack) continue;
+          if (onlyEssentials && !item.essential) continue;
           if (activeTag && !entry.tagKeys.has(activeTag)) continue;
           if (activeFormat !== 'all' && !(item.formats || []).includes(activeFormat)) continue;
           if (activeYear !== 'all' && item.year !== activeYear) continue;
@@ -985,25 +1141,61 @@ const serializedItems = JSON.stringify(allItems).replace(/</g, '\\u003c');
         if (!item || !dialog) return;
 
         if (dialogTrack) dialogTrack.textContent = item.trackName || '';
-        if (dialogDate) dialogDate.textContent = item.date || '';
+        if (dialogMetaLine) {
+          dialogMetaLine.textContent =
+            item.mentions > 1
+              ? `${item.date} · ${item.mentions} menções no @simulacao`
+              : item.date || '';
+        }
         if (dialogTitle) dialogTitle.textContent = item.title || '';
+
+        if (dialogVerifiedTitle) {
+          if (isDistinctVerifiedTitle(item.title, item.verifiedTitle)) {
+            dialogVerifiedTitle.hidden = false;
+            dialogVerifiedTitle.textContent = `Título verificado: ${item.verifiedTitle}`;
+          } else {
+            dialogVerifiedTitle.hidden = true;
+            dialogVerifiedTitle.textContent = '';
+          }
+        }
+
         if (dialogSummary) dialogSummary.textContent = item.summary || '';
 
         if (dialogLinks && dialogLinksWrap) {
           dialogLinks.textContent = '';
-          const validLinks = (item.links || []).filter(isValidLink);
-          if (validLinks.length > 0) {
+          const vLinks =
+            Array.isArray(item.verifiedLinks) && item.verifiedLinks.length > 0
+              ? item.verifiedLinks
+              : (item.links || []).filter(isValidLink).map((u) => ({ url: u, title: '', mentions: 1 }));
+
+          if (vLinks.length > 0) {
             dialogLinksWrap.hidden = false;
-            for (const rawLink of validLinks) {
+            for (const lk of vLinks) {
+              if (!isValidLink(lk.url)) continue;
               const li = document.createElement('li');
-              li.className = 'border-b border-linha pb-2 last:border-b-0 last:pb-0';
+              li.className = 'border-b border-linha pb-2.5 last:border-b-0 last:pb-0';
+
+              if (lk.title) {
+                const titleLine = document.createElement('p');
+                titleLine.className = 'mb-0.5 font-serif text-sm text-tinta';
+                titleLine.textContent = lk.title;
+                if (lk.mentions > 1) {
+                  const badge = document.createElement('span');
+                  badge.className = 'ml-2 font-mono text-[11px] font-medium text-terracota';
+                  badge.textContent = `${lk.mentions}×`;
+                  titleLine.appendChild(badge);
+                }
+                li.appendChild(titleLine);
+              }
+
               const a = document.createElement('a');
-              a.href = toHref(rawLink);
+              a.href = toHref(lk.url);
               a.target = '_blank';
               a.rel = 'noopener noreferrer';
               a.className = 'break-all underline';
-              a.textContent = rawLink;
+              a.textContent = lk.url;
               li.appendChild(a);
+
               dialogLinks.appendChild(li);
             }
           } else {
@@ -1069,6 +1261,14 @@ const serializedItems = JSON.stringify(allItems).replace(/</g, '\\u003c');
         }
       });
 
+      if (essentialsBtn) {
+        essentialsBtn.addEventListener('click', () => {
+          onlyEssentials = !onlyEssentials;
+          updateEssentialsStyle();
+          computeAndRender(true);
+        });
+      }
+
       if (searchInput) {
         let timer;
         searchInput.addEventListener('input', () => {
@@ -1095,10 +1295,12 @@ const serializedItems = JSON.stringify(allItems).replace(/</g, '\\u003c');
           activeTagLabel = '';
           activeFormat = 'all';
           activeYear = 'all';
+          onlyEssentials = false;
           query = '';
           if (searchInput) searchInput.value = '';
           updateTrackStyles();
           updateTagIndicator();
+          updateEssentialsStyle();
           setChipStyles(formatButtons, activeFormat, 'formatBtn');
           setChipStyles(yearButtons, activeYear, 'yearBtn');
           computeAndRender(true);
