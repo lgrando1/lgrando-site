@@ -536,7 +536,7 @@ async function main() {
         totalReviewItems += 1;
       }
 
-      return {
+      const baseItem = {
         id: item.id,
         date: item.date,
         title: cleanItemTitle,
@@ -552,6 +552,9 @@ async function main() {
         verifiedLinks: okLinks,
         tags: cleanTags,
       };
+      if (item.title_pt) baseItem.title_pt = cleanGithubTitle(item.title_pt);
+      if (item.title_en) baseItem.title_en = cleanGithubTitle(item.title_en);
+      return baseItem;
     });
 
     const visibleCount = nextItems.filter((i) => i.state === 'ok').length;

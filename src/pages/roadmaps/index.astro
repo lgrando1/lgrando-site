@@ -1,6 +1,8 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import roadmapData from '../../data/roadmap_data.json';
+import ptI18n from '../../i18n/pt.json';
+import enI18n from '../../i18n/en.json';
 
 interface VerifiedLink {
   url: string;
@@ -10,10 +12,14 @@ interface VerifiedLink {
   mentions: number;
 }
 
+type ResourceType = 'Livro' | 'Curso' | 'Repositório' | 'Artigo' | 'Ferramenta' | 'Referência';
+
 interface RawItem {
   id: number;
   date: string;
   title: string;
+  title_pt?: string;
+  title_en?: string;
   verifiedTitle?: string;
   summary: string;
   canonical_url?: string;
@@ -33,13 +39,13 @@ interface RawTrack {
   items: RawItem[];
 }
 
-type ResourceType = 'Livro' | 'Curso' | 'Repositório' | 'Artigo' | 'Ferramenta' | 'Referência';
-
 interface NormalizedItem {
   id: number;
   date: string;
   year: string;
   title: string;
+  title_pt: string;
+  title_en: string;
   verifiedTitle: string;
   resourceTitle: string;
   summary: string;
@@ -58,15 +64,7 @@ interface NormalizedItem {
   resourceType: ResourceType;
 }
 
-const TRACK_SHORT_NAMES: Record<string, string> = {
-  'IA, Machine Learning & LLMs': 'IA & LLMs',
-  'Outros & Referências Gerais': 'Referências',
-  'Biblioteca & Cursos': 'Biblioteca',
-  'Data Science & Visualização': 'Data Science',
-  'Programação, Linux & Open Source': 'Prog. & Linux',
-  'Pesquisa, Carreira & Oportunidades': 'Pesquisa',
-  'Simulação & Sistemas Complexos': 'Simulação',
-};
+const TRACK_SHORT_NAMES: Record<string, string> = ptI18n.roadmaps.tracksShort;
 
 const stripAccents = (value: string): string =>
   value
@@ -256,9 +254,9 @@ const inferResourceType = (
   return 'Referência';
 };
 
-const isDistinctVerifiedTitle = (title: string, verifiedTitle: string): boolean => {
-  if (!verifiedTitle) return false;
-  return stripAccents(title).slice(0, 36) !== stripAccents(verifiedTitle).slice(0, 36);
+const isDistinctText = (a: string, b: string): boolean => {
+  if (!a || !b) return false;
+  return stripAccents(a).slice(0, 36) !== stripAccents(b).slice(0, 36);
 };
 
 const rawTracks = roadmapData.tracks as RawTrack[];
@@ -296,6 +294,8 @@ const allItems: NormalizedItem[] = rawTracks
 
       const cleanTitle = cleanGithubTitle(item.title ?? '');
       const cleanVerifiedTitle = cleanGithubTitle(item.verifiedTitle ?? '');
+      const cleanTitlePt = cleanGithubTitle(item.title_pt ?? '');
+      const cleanTitleEn = cleanGithubTitle(item.title_en ?? '');
       const cleanSummary = String(item.summary ?? '').replace(/\s+/g, ' ').trim();
       const dateStr = String(item.date ?? '').trim();
       const primaryUrl = cleanLinks[0] || String(item.canonical_url ?? '').trim();
@@ -310,6 +310,8 @@ const allItems: NormalizedItem[] = rawTracks
         date: dateStr,
         year: dateStr.slice(0, 4),
         title: cleanTitle,
+        title_pt: cleanTitlePt,
+        title_en: cleanTitleEn,
         verifiedTitle: cleanVerifiedTitle,
         resourceTitle: cleanVerifiedTitle || cleanTitle,
         summary: cleanSummary,
@@ -339,52 +341,63 @@ const totalOkCount = okItems.length;
 const essentialCount = okItems.filter((item) => item.essential).length;
 
 const resourceTypeOptions: { key: 'all' | ResourceType; label: string }[] = [
-  { key: 'all', label: 'Todos os tipos' },
-  { key: 'Livro', label: 'Livro' },
-  { key: 'Curso', label: 'Curso' },
-  { key: 'Repositório', label: 'Repositório' },
-  { key: 'Artigo', label: 'Artigo' },
-  { key: 'Ferramenta', label: 'Ferramenta' },
-  { key: 'Referência', label: 'Referência' },
+  { key: 'all', label: ptI18n.roadmaps.allTypes },
+  { key: 'Livro', label: ptI18n.roadmaps.types['Livro'] },
+  { key: 'Curso', label: ptI18n.roadmaps.types['Curso'] },
+  { key: 'Repositório', label: ptI18n.roadmaps.types['Repositório'] },
+  { key: 'Artigo', label: ptI18n.roadmaps.types['Artigo'] },
+  { key: 'Ferramenta', label: ptI18n.roadmaps.types['Ferramenta'] },
+  { key: 'Referência', label: ptI18n.roadmaps.types['Referência'] },
 ];
 
 const yearFilters = [
-  { key: 'all', label: 'Todos' },
+  { key: 'all', label: ptI18n.roadmaps.allYears },
   { key: '2026', label: '2026' },
   { key: '2025', label: '2025' },
   { key: '2024', label: '2024' },
   { key: '2023', label: '2023' },
 ];
 
+const roadmapsI18n = {
+  pt: ptI18n.roadmaps,
+  en: enI18n.roadmaps,
+};
+
 const serializedItems = JSON.stringify(allItems).replace(/</g, '\\u003c');
 const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
+const serializedRoadmapsI18n = JSON.stringify(roadmapsI18n).replace(/</g, '\\u003c');
 ---
 
 <BaseLayout
-  title="Roadmaps & Curadoria"
-  description="Acervo estático de trilhas temáticas e links verificados do canal @simulacao (2023–2026) sobre IA, Simulação, Ciência de Dados e Programação."
+  title="Roadmaps e Curadoria"
+  description="Links verificados do canal @simulacao (2023–2026) em trilhas temáticas. Site estático, aberto e sem lock-in."
+  lang="pt-BR"
   currentPath="/roadmaps/"
 >
-  <div id="roadmaps-app" data-total={totalOkCount} data-page-size={PAGE_SIZE}>
-    <!-- Editorial Header -->
-    <header class="border-b border-linha pb-5" lang="pt-BR">
-      <h1 class="font-display text-3xl font-semibold text-tinta">Roadmaps &amp; Curadoria</h1>
+  <div
+    id="roadmaps-app"
+    data-total={totalOkCount}
+    data-essential={essentialCount}
+    data-review={reviewCount}
+    data-page-size={PAGE_SIZE}
+  >
+    <!-- Editorial Header (STE80 / Linguagem Simples) -->
+    <header class="border-b border-linha pb-5">
+      <h1 id="rm-page-title" class="font-display text-3xl font-semibold text-tinta">
+        {ptI18n.roadmaps.title}
+      </h1>
       <p class="mt-2 max-w-3xl text-tinta-suave">
-        Acervo de links verificados do canal{' '}
-        <a
+        <span id="rm-subtitle-prefix">{ptI18n.roadmaps.subtitlePrefix}</span><a
           href="https://t.me/s/simulacao"
           target="_blank"
           rel="noopener noreferrer"
           class="underline"
-        >
-          @simulacao
-        </a>{' '}
-        (2023–2026) organizados em trilhas temáticas — 100% estático, aberto e sem lock-in.
+        >@simulacao</a><span id="rm-subtitle-suffix">{ptI18n.roadmaps.subtitleSuffix}</span>
       </p>
     </header>
 
     <!-- Roadmap.sh-inspired connected track map -->
-    <section aria-label="Mapa de trilhas temáticas" class="mt-6 border-b border-linha pb-7" lang="pt-BR">
+    <section aria-label="Mapa de trilhas temáticas" class="mt-6 border-b border-linha pb-7">
       <div class="flex flex-col items-start md:items-center">
         <button
           type="button"
@@ -392,7 +405,8 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
           aria-pressed="true"
           class="cursor-pointer rounded-none border border-tinta bg-tinta px-5 py-2.5 text-left font-mono text-xs uppercase tracking-[0.08em] text-papel transition-colors md:text-center"
         >
-          ALL <span class="ml-1.5 opacity-80">({totalOkCount})</span>
+          <span id="rm-all-tracks-label">{ptI18n.roadmaps.allTracksBtn}</span>{' '}
+          <span class="ml-1.5 opacity-80">({totalOkCount})</span>
         </button>
 
         <div aria-hidden="true" class="ml-6 h-5 w-px bg-linha md:ml-0"></div>
@@ -422,9 +436,14 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
               >
                 <div class="flex items-baseline justify-between gap-2 font-mono text-[11px] uppercase tracking-[0.08em] text-tinta-suave">
                   <span>{track.code}</span>
-                  <span>{track.count} itens</span>
+                  <span data-track-count={String(track.count)}>
+                    {track.count} {ptI18n.roadmaps.itemsUnit}
+                  </span>
                 </div>
-                <span class="mt-1.5 font-display text-[0.98rem] font-medium leading-snug text-tinta">
+                <span
+                  data-track-title={track.name}
+                  class="mt-1.5 font-display text-[0.98rem] font-medium leading-snug text-tinta"
+                >
                   {track.name}
                 </span>
               </button>
@@ -435,30 +454,32 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
     </section>
 
     <!-- Search, Tipo/Trilha selectors, Essenciais, Review toggle, View switcher, and CSV export -->
-    <section aria-label="Busca e filtros do acervo" class="mt-6 space-y-4 border-b border-linha pb-5" lang="pt-BR">
+    <section aria-label="Busca e filtros do acervo" class="mt-6 space-y-4 border-b border-linha pb-5">
       <div class="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_180px_210px]">
         <div>
           <label
+            id="rm-search-label"
             for="roadmap-search"
             class="block font-mono text-[11px] uppercase tracking-[0.08em] text-tinta-suave"
           >
-            Busca inteligente (múltiplas palavras, ignora acentos)
+            {ptI18n.roadmaps.searchLabel}
           </label>
           <input
             id="roadmap-search"
             type="search"
             autocomplete="off"
-            placeholder="Ex.: livro python, curso sql, rag ollama..."
+            placeholder={ptI18n.roadmaps.searchPlaceholder}
             class="mt-1.5 w-full rounded-none border border-linha bg-papel px-3 py-2 font-mono text-xs text-tinta placeholder:text-tinta-suave/70 focus:border-caneta focus:outline-none"
           />
         </div>
 
         <div>
           <label
+            id="rm-type-label"
             for="roadmap-type-select"
             class="block font-mono text-[11px] uppercase tracking-[0.08em] text-tinta-suave"
           >
-            Tipo
+            {ptI18n.roadmaps.typeLabel}
           </label>
           <select
             id="roadmap-type-select"
@@ -472,18 +493,19 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
 
         <div>
           <label
+            id="rm-track-label"
             for="roadmap-track-select"
             class="block font-mono text-[11px] uppercase tracking-[0.08em] text-tinta-suave"
           >
-            Trilha
+            {ptI18n.roadmaps.trackLabel}
           </label>
           <select
             id="roadmap-track-select"
             class="mt-1.5 w-full cursor-pointer rounded-none border border-linha bg-papel px-2.5 py-2 font-mono text-xs text-tinta focus:border-caneta focus:outline-none"
           >
-            <option value="all">Todas as trilhas</option>
+            <option value="all">{ptI18n.roadmaps.allTracksOption}</option>
             {tracks.map((tr) => (
-              <option value={String(tr.index)}>{tr.name}</option>
+              <option value={String(tr.index)} data-track-opt={tr.name}>{tr.name}</option>
             ))}
           </select>
         </div>
@@ -496,15 +518,15 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
             type="button"
             id="roadmap-essentials-btn"
             aria-pressed="false"
-            title="Links com 2+ menções ou domínios perenes verificados"
+            title={ptI18n.roadmaps.essentialsTitle}
             class="cursor-pointer rounded-none border border-linha bg-papel-ficha px-2.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.06em] text-tinta transition-colors hover:border-terracota hover:text-terracota"
           >
-            Essenciais ({essentialCount})
+            {ptI18n.roadmaps.essentials} ({essentialCount})
           </button>
 
           <div class="flex flex-wrap items-center gap-1" role="group" aria-label="Filtrar por ano">
-            <span class="mr-0.5 font-mono text-[11px] uppercase tracking-[0.08em] text-tinta-suave">
-              Ano:
+            <span id="rm-year-label" class="mr-0.5 font-mono text-[11px] uppercase tracking-[0.08em] text-tinta-suave">
+              {ptI18n.roadmaps.yearLabel}
             </span>
             {yearFilters.map((y, idx) => (
               <button
@@ -529,14 +551,14 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
               type="checkbox"
               class="h-3.5 w-3.5 accent-tinta"
             />
-            <span>Mostrar em revisão ({reviewCount})</span>
+            <span id="rm-review-label">{ptI18n.roadmaps.showReview} ({reviewCount})</span>
           </label>
         </div>
 
         <div class="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
           <div
             role="group"
-            aria-label="Modo de visualização"
+            aria-label={ptI18n.roadmaps.viewModeGroup}
             class="inline-flex border border-linha"
           >
             <button
@@ -545,7 +567,7 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
               aria-pressed="true"
               class="cursor-pointer rounded-none border-r border-linha bg-tinta px-2.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.06em] text-papel transition-colors"
             >
-              Lista
+              {ptI18n.roadmaps.viewList}
             </button>
             <button
               type="button"
@@ -553,7 +575,7 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
               aria-pressed="false"
               class="cursor-pointer rounded-none border-r border-linha bg-papel-ficha px-2.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.06em] text-tinta transition-colors hover:text-caneta"
             >
-              Grade
+              {ptI18n.roadmaps.viewGrid}
             </button>
             <button
               type="button"
@@ -561,7 +583,7 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
               aria-pressed="false"
               class="cursor-pointer rounded-none border-r border-linha bg-papel-ficha px-2.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.06em] text-tinta transition-colors hover:text-caneta"
             >
-              Planilha
+              {ptI18n.roadmaps.viewSheet}
             </button>
             <button
               type="button"
@@ -569,7 +591,7 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
               aria-pressed="false"
               class="cursor-pointer rounded-none bg-papel-ficha px-2.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.06em] text-tinta transition-colors hover:text-caneta"
             >
-              Grafo
+              {ptI18n.roadmaps.viewGraph}
             </button>
           </div>
 
@@ -578,7 +600,7 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
             type="button"
             class="cursor-pointer rounded-none border border-linha bg-papel-ficha px-2.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.06em] text-tinta transition-colors hover:border-caneta hover:text-caneta"
           >
-            Exportar CSV
+            {ptI18n.roadmaps.exportCsv}
           </button>
         </div>
       </div>
@@ -592,7 +614,7 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
           <label
             id="roadmap-tag-fallback-wrap"
             hidden
-            title="Preenche linhas sem tags na planilha e no CSV usando Tipo e Domínio"
+            title={ptI18n.roadmaps.tagFallbackTitle}
             class="inline-flex cursor-pointer items-center gap-1.5 font-mono text-[11px] text-tinta-suave select-none hover:text-tinta"
           >
             <input
@@ -600,7 +622,7 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
               type="checkbox"
               class="h-3.5 w-3.5 accent-tinta"
             />
-            <span>Fallback de tags vazias</span>
+            <span id="rm-tag-fallback-label">{ptI18n.roadmaps.tagFallback}</span>
           </label>
           <button
             id="roadmap-reset"
@@ -608,7 +630,7 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
             hidden
             class="cursor-pointer rounded-none border border-linha bg-papel-ficha px-2.5 py-1 font-mono text-[11px] uppercase tracking-[0.06em] text-tinta hover:border-caneta hover:text-caneta"
           >
-            Limpar filtros
+            {ptI18n.roadmaps.resetFilters}
           </button>
         </div>
       </div>
@@ -619,22 +641,21 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
       id="roadmap-graph-panel"
       hidden
       aria-label="Visualização em grafo de trilhas, conceitos e itens"
-      lang="pt-BR"
       class="mt-5 border border-linha bg-papel-ficha"
     >
       <div class="flex flex-wrap items-center justify-between gap-3 border-b border-linha bg-papel px-4 py-2.5 font-mono text-[11px]">
         <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-tinta-suave">
           <span class="inline-flex items-center gap-1.5">
             <span aria-hidden="true" class="inline-block h-2.5 w-2.5 rounded-none border border-tinta bg-tinta"></span>
-            Trilha
+            <span id="rm-legend-track">{ptI18n.roadmaps.legendTrack}</span>
           </span>
           <span class="inline-flex items-center gap-1.5">
             <span aria-hidden="true" class="inline-block h-2.5 w-2.5 rounded-none border border-caneta bg-caneta"></span>
-            Tag (3+ itens)
+            <span id="rm-legend-tag">{ptI18n.roadmaps.legendTag}</span>
           </span>
           <span class="inline-flex items-center gap-1.5">
             <span aria-hidden="true" class="inline-block h-2.5 w-2.5 rounded-none border border-tinta bg-papel"></span>
-            Item
+            <span id="rm-legend-item">{ptI18n.roadmaps.legendItem}</span>
           </span>
           <span id="graph-active-tag-wrap" hidden class="inline-flex items-center gap-1.5 text-terracota">
             <span id="graph-active-tag-label"></span>
@@ -652,7 +673,7 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
           <button
             id="graph-zoom-in"
             type="button"
-            aria-label="Aumentar zoom"
+            aria-label="Zoom +"
             class="cursor-pointer rounded-none border border-linha bg-papel-ficha px-2 py-1 text-tinta hover:border-caneta"
           >
             +
@@ -660,7 +681,7 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
           <button
             id="graph-zoom-out"
             type="button"
-            aria-label="Diminuir zoom"
+            aria-label="Zoom −"
             class="cursor-pointer rounded-none border border-linha bg-papel-ficha px-2 py-1 text-tinta hover:border-caneta"
           >
             −
@@ -670,7 +691,7 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
             type="button"
             class="cursor-pointer rounded-none border border-linha bg-papel-ficha px-2.5 py-1 uppercase tracking-[0.06em] text-tinta hover:border-caneta"
           >
-            Ajustar
+            {ptI18n.roadmaps.graphFit}
           </button>
         </div>
       </div>
@@ -685,17 +706,21 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
 
       <div class="flex flex-col justify-between gap-1 border-t border-linha bg-papel px-4 py-2 font-mono text-[11px] text-tinta-suave sm:flex-row sm:items-center">
         <p id="graph-hover-info" class="truncate">
-          Clique em uma trilha ou tag para expandir os itens; arraste para mover e use scroll/pinça para zoom.
+          {ptI18n.roadmaps.graphHint}
         </p>
         <p id="graph-meta" class="shrink-0"></p>
       </div>
     </section>
 
     <!-- Results container (pre-rendered with first 30 verified items in compact List view) -->
-    <section id="roadmap-results" aria-label="Itens curados" lang="pt-BR" class="mt-4">
+    <section id="roadmap-results" aria-label="Itens curados" class="mt-4">
       <div class="divide-y divide-linha border-b border-linha">
         {initialItems.map((item) => {
-          const showVerified = isDistinctVerifiedTitle(item.title, item.verifiedTitle);
+          const secondaryLine = item.title_pt && isDistinctText(item.resourceTitle, item.title_pt)
+            ? item.title_pt
+            : isDistinctText(item.resourceTitle, item.title)
+              ? item.title
+              : '';
           return (
             <div class="flex flex-col gap-1.5 py-2.5 sm:flex-row sm:items-baseline sm:gap-4">
               <div class="flex w-[124px] shrink-0 items-baseline gap-2 font-mono text-[11px] text-tinta-suave">
@@ -715,11 +740,11 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
                   data-open-id={String(item.id)}
                   class="block max-w-full cursor-pointer text-left font-display text-[0.98rem] font-medium leading-snug text-tinta hover:text-caneta hover:underline sm:truncate"
                 >
-                  {item.title}
+                  {item.resourceTitle}
                 </button>
-                {showVerified && (
+                {secondaryLine && (
                   <p class="mt-0.5 truncate font-mono text-[11px] text-tinta-suave">
-                    {item.verifiedTitle}
+                    {secondaryLine}
                   </p>
                 )}
               </div>
@@ -749,7 +774,7 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
     </section>
 
     <!-- Load more pagination control -->
-    <div id="roadmap-pagination" class="mt-6 flex justify-center" lang="pt-BR">
+    <div id="roadmap-pagination" class="mt-6 flex justify-center">
       <button
         id="roadmap-load-more"
         type="button"
@@ -762,16 +787,14 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
     <p
       id="roadmap-empty"
       hidden
-      lang="pt-BR"
       class="mt-6 border border-linha bg-papel-ficha px-5 py-8 text-center font-mono text-xs text-tinta-suave"
     >
-      Nenhum item encontrado para os filtros atuais.
+      {ptI18n.roadmaps.emptyState}
     </p>
 
     <!-- Native <dialog> detail drawer -->
     <dialog
       id="roadmap-dialog"
-      lang="pt-BR"
       aria-labelledby="dialog-title"
       class="roadmap-dialog m-auto max-h-[88dvh] w-[calc(100%-1.5rem)] max-w-xl rounded-none border border-tinta bg-papel p-0 text-tinta sm:my-0 sm:ml-auto sm:mr-0 sm:h-dvh sm:max-h-dvh sm:w-full sm:max-w-xl sm:border-y-0 sm:border-r-0 sm:border-l"
     >
@@ -785,7 +808,7 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
           type="button"
           class="shrink-0 cursor-pointer rounded-none border border-linha bg-papel px-2.5 py-1 font-mono text-xs uppercase tracking-[0.06em] text-tinta hover:border-caneta hover:text-caneta"
         >
-          Fechar
+          {ptI18n.roadmaps.dialogClose}
         </button>
       </div>
 
@@ -793,30 +816,35 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
         <h2 id="dialog-title" class="font-display text-2xl font-semibold leading-snug text-tinta"></h2>
 
         <p
-          id="dialog-verified-title"
+          id="dialog-secondary-title"
           hidden
           class="mt-2 border-l-2 border-caneta bg-papel-ficha px-3 py-1.5 font-mono text-xs text-tinta"
         ></p>
 
         <div class="mt-4 border-t border-linha pt-4">
-          <h3 class="font-display text-base font-semibold text-tinta">Resumo</h3>
+          <h3 id="dialog-summary-heading" class="font-display text-base font-semibold text-tinta">
+            {ptI18n.roadmaps.dialogSummary}
+          </h3>
           <p id="dialog-summary" class="mt-2 leading-relaxed text-tinta"></p>
         </div>
 
         <div id="dialog-links-wrap" class="mt-5 border-t border-linha pt-4">
-          <h3 class="font-display text-base font-semibold text-tinta">Links verificados</h3>
+          <h3 id="dialog-links-heading" class="font-display text-base font-semibold text-tinta">
+            {ptI18n.roadmaps.dialogLinks}
+          </h3>
           <ul id="dialog-links" class="mt-2.5 space-y-2.5 font-mono text-xs"></ul>
         </div>
 
         <div id="dialog-tags-wrap" class="mt-5 border-t border-linha pt-4">
           <p class="font-mono text-xs text-tinta-suave">
-            <span class="uppercase tracking-[0.08em]">Tags:</span>{' '}
+            <span id="dialog-tags-prefix" class="uppercase tracking-[0.08em]">{ptI18n.roadmaps.dialogTags}</span>{' '}
             <span id="dialog-tags"></span>
           </p>
         </div>
       </div>
     </dialog>
 
+    <script id="roadmap-i18n-store" type="application/json" set:html={serializedRoadmapsI18n}></script>
     <script id="roadmap-tracks-store" type="application/json" set:html={serializedTracks}></script>
     <script id="roadmap-store" type="application/json" set:html={serializedItems}></script>
   </div>
@@ -831,11 +859,31 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
 
       const storeEl = document.getElementById('roadmap-store');
       const tracksEl = document.getElementById('roadmap-tracks-store');
+      const i18nEl = document.getElementById('roadmap-i18n-store');
       const allItems = storeEl ? JSON.parse(storeEl.textContent || '[]') : [];
       const tracks = tracksEl ? JSON.parse(tracksEl.textContent || '[]') : [];
+      const dicts = i18nEl ? JSON.parse(i18nEl.textContent || '{}') : {};
+
       const okItems = allItems.filter((it) => it.state === 'ok');
       const totalOk = Number(app.dataset.total || okItems.length);
+      const totalEssential = Number(app.dataset.essential || '0');
+      const totalReview = Number(app.dataset.review || '0');
       const pageSize = Number(app.dataset.pageSize || '30');
+
+      const getLang = () =>
+        document.documentElement.getAttribute('data-lang') === 'en' ? 'en' : 'pt';
+      let currentLang = getLang();
+
+      const t = () => dicts[currentLang] || dicts.pt || {};
+      const fmt = (template, vars = {}) =>
+        String(template || '').replace(/\{(\w+)\}/g, (_, k) =>
+          vars[k] !== undefined ? String(vars[k]) : `{${k}}`,
+        );
+
+      const getTypeLabel = (rawType) => t().types?.[rawType] || rawType;
+      const getTrackLabel = (rawName) => t().tracks?.[rawName] || rawName;
+      const getTrackShortLabel = (rawName, fallbackShort) =>
+        t().tracksShort?.[rawName] || fallbackShort || rawName;
 
       const normalize = (str) =>
         String(str || '')
@@ -854,9 +902,27 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
         return s.startsWith('http://') || s.startsWith('https://') ? s : `https://${s}`;
       };
 
-      const isDistinctVerifiedTitle = (title, verifiedTitle) => {
-        if (!verifiedTitle) return false;
-        return normalize(title).slice(0, 36) !== normalize(verifiedTitle).slice(0, 36);
+      const isDistinctText = (a, b) => {
+        if (!a || !b) return false;
+        return normalize(a).slice(0, 36) !== normalize(b).slice(0, 36);
+      };
+
+      // Preserves the original resource title as primary; returns optional title_pt/title_en (or distinct caption)
+      const getLocalizedTitle = (item) => {
+        const localized = currentLang === 'en' ? item.title_en : item.title_pt;
+        if (localized && isDistinctText(item.resourceTitle, localized)) {
+          return { text: localized, isLocalizedField: true };
+        }
+        return { text: '', isLocalizedField: false };
+      };
+
+      const getSecondaryLine = (item) => {
+        const loc = getLocalizedTitle(item);
+        if (loc.text) return loc.text;
+        if (item.verifiedTitle && isDistinctText(item.resourceTitle, item.title)) {
+          return item.title;
+        }
+        return '';
       };
 
       const itemsById = new Map();
@@ -865,14 +931,18 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
         itemsById.set(idKey, item);
         const linkTitles = (item.verifiedLinks || []).map((vl) => vl.title || '').join(' ');
         const canonicalUrls = (item.verifiedLinks || []).map((vl) => vl.canonical_url || '').join(' ');
+        const enType = dicts.en?.types?.[item.resourceType] || '';
+        const enTrack = dicts.en?.tracks?.[item.trackName] || '';
         return {
           item,
-          tagKeys: new Set((item.tags || []).map((t) => String(t).trim().toLowerCase())),
+          tagKeys: new Set((item.tags || []).map((tg) => String(tg).trim().toLowerCase())),
           sortTitle: normalize(item.resourceTitle || item.title),
           sortDomain: normalize(item.domain || ''),
           searchText: normalize(
             [
               item.title,
+              item.title_pt,
+              item.title_en,
               item.verifiedTitle,
               linkTitles,
               item.summary,
@@ -881,7 +951,9 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
               canonicalUrls,
               item.domain,
               item.resourceType,
+              enType,
               item.trackName,
+              enTrack,
               item.date,
             ].join(' '),
           ),
@@ -891,6 +963,20 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
       const trackButtons = Array.from(app.querySelectorAll('[data-track-btn]'));
       const yearButtons = Array.from(app.querySelectorAll('[data-year-btn]'));
       const viewButtons = Array.from(app.querySelectorAll('[data-view-btn]'));
+
+      const pageTitleEl = document.getElementById('rm-page-title');
+      const subtitlePrefixEl = document.getElementById('rm-subtitle-prefix');
+      const subtitleSuffixEl = document.getElementById('rm-subtitle-suffix');
+      const allTracksLabelEl = document.getElementById('rm-all-tracks-label');
+      const searchLabelEl = document.getElementById('rm-search-label');
+      const typeLabelEl = document.getElementById('rm-type-label');
+      const trackLabelEl = document.getElementById('rm-track-label');
+      const yearLabelEl = document.getElementById('rm-year-label');
+      const reviewLabelEl = document.getElementById('rm-review-label');
+      const tagFallbackLabelEl = document.getElementById('rm-tag-fallback-label');
+      const legendTrackEl = document.getElementById('rm-legend-track');
+      const legendTagEl = document.getElementById('rm-legend-tag');
+      const legendItemEl = document.getElementById('rm-legend-item');
 
       const searchInput = document.getElementById('roadmap-search');
       const typeSelect = document.getElementById('roadmap-type-select');
@@ -924,11 +1010,14 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
       const dialogTrack = document.getElementById('dialog-track');
       const dialogMetaLine = document.getElementById('dialog-meta-line');
       const dialogTitle = document.getElementById('dialog-title');
-      const dialogVerifiedTitle = document.getElementById('dialog-verified-title');
+      const dialogSecondaryTitle = document.getElementById('dialog-secondary-title');
+      const dialogSummaryHeading = document.getElementById('dialog-summary-heading');
       const dialogSummary = document.getElementById('dialog-summary');
       const dialogLinksWrap = document.getElementById('dialog-links-wrap');
+      const dialogLinksHeading = document.getElementById('dialog-links-heading');
       const dialogLinks = document.getElementById('dialog-links');
       const dialogTagsWrap = document.getElementById('dialog-tags-wrap');
+      const dialogTagsPrefix = document.getElementById('dialog-tags-prefix');
       const dialogTags = document.getElementById('dialog-tags');
 
       let activeTrack = 'all';
@@ -942,11 +1031,92 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
       let useTagFallback = false;
       let viewMode = 'list';
       let query = '';
-      let sortBy = 'date'; // 'date' | 'resource' | 'domain' | 'mentions'
-      let sortDir = 'desc'; // 'asc' | 'desc'
+      let sortBy = 'date';
+      let sortDir = 'desc';
       let visibleLimit = pageSize;
       let filteredEntries = preparedItems.filter((e) => e.item.state === 'ok');
       let graphApi = null;
+      let openDialogItemId = null;
+
+      function applyStaticLabels() {
+        const d = t();
+        if (d.title) document.title = `${d.title} — Leonardo Grando`;
+        if (pageTitleEl) pageTitleEl.textContent = d.title;
+        if (subtitlePrefixEl) subtitlePrefixEl.textContent = d.subtitlePrefix;
+        if (subtitleSuffixEl) subtitleSuffixEl.textContent = d.subtitleSuffix;
+        if (allTracksLabelEl) allTracksLabelEl.textContent = d.allTracksBtn;
+        if (searchLabelEl) searchLabelEl.textContent = d.searchLabel;
+        if (searchInput) searchInput.placeholder = d.searchPlaceholder;
+        if (typeLabelEl) typeLabelEl.textContent = d.typeLabel;
+        if (trackLabelEl) trackLabelEl.textContent = d.trackLabel;
+        if (yearLabelEl) yearLabelEl.textContent = d.yearLabel;
+        if (essentialsBtn) {
+          essentialsBtn.textContent = `${d.essentials} (${totalEssential})`;
+          essentialsBtn.title = d.essentialsTitle;
+        }
+        if (reviewLabelEl) reviewLabelEl.textContent = `${d.showReview} (${totalReview})`;
+        if (tagFallbackLabelEl) tagFallbackLabelEl.textContent = d.tagFallback;
+        if (tagFallbackWrap) tagFallbackWrap.title = d.tagFallbackTitle;
+        if (exportCsvBtn) exportCsvBtn.textContent = d.exportCsv;
+        if (resetBtn) resetBtn.textContent = d.resetFilters;
+        if (emptyEl) emptyEl.textContent = d.emptyState;
+        if (legendTrackEl) legendTrackEl.textContent = d.legendTrack;
+        if (legendTagEl) legendTagEl.textContent = d.legendTag;
+        if (legendItemEl) legendItemEl.textContent = d.legendItem;
+        if (graphFitBtn) graphFitBtn.textContent = d.graphFit;
+        if (graphHoverInfo) graphHoverInfo.textContent = d.graphHint;
+
+        if (closeBtn) closeBtn.textContent = d.dialogClose;
+        if (dialogSummaryHeading) dialogSummaryHeading.textContent = d.dialogSummary;
+        if (dialogLinksHeading) dialogLinksHeading.textContent = d.dialogLinks;
+        if (dialogTagsPrefix) dialogTagsPrefix.textContent = d.dialogTags;
+
+        // Track map cards
+        for (const el of app.querySelectorAll('[data-track-title]')) {
+          const rawName = el.getAttribute('data-track-title') || '';
+          el.textContent = getTrackLabel(rawName);
+        }
+        for (const el of app.querySelectorAll('[data-track-count]')) {
+          const cnt = el.getAttribute('data-track-count') || '0';
+          el.textContent = `${cnt} ${d.itemsUnit}`;
+        }
+
+        // Selects
+        if (typeSelect) {
+          for (const opt of typeSelect.options) {
+            opt.textContent = opt.value === 'all' ? d.allTypes : getTypeLabel(opt.value);
+          }
+        }
+        if (trackSelect) {
+          for (const opt of trackSelect.options) {
+            if (opt.value === 'all') {
+              opt.textContent = d.allTracksOption;
+            } else {
+              const rawName = opt.getAttribute('data-track-opt') || '';
+              opt.textContent = getTrackLabel(rawName);
+            }
+          }
+        }
+
+        // Year "All" chip
+        for (const btn of yearButtons) {
+          if (btn.dataset.yearBtn === 'all') {
+            btn.textContent = d.allYears;
+          }
+        }
+
+        // View mode buttons
+        const viewLabels = {
+          list: d.viewList,
+          grid: d.viewGrid,
+          sheet: d.viewSheet,
+          graph: d.viewGraph,
+        };
+        for (const btn of viewButtons) {
+          const key = btn.dataset.viewBtn;
+          if (key && viewLabels[key]) btn.textContent = viewLabels[key];
+        }
+      }
 
       function setChipStyles(buttons, activeVal, attrName) {
         for (const btn of buttons) {
@@ -1030,6 +1200,7 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
       }
 
       function createListRow(item) {
+        const d = t();
         const row = document.createElement('div');
         row.className = 'flex flex-col gap-1.5 py-2.5 sm:flex-row sm:items-baseline sm:gap-4';
 
@@ -1044,7 +1215,7 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
         if (item.mentions > 1) {
           const m = document.createElement('span');
           m.className = 'font-medium text-terracota';
-          m.title = `${item.mentions} menções no canal`;
+          m.title = fmt(d.mentionsTitle, { n: item.mentions });
           m.textContent = `${item.mentions}×`;
           left.appendChild(m);
         }
@@ -1058,13 +1229,14 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
         titleBtn.dataset.openId = String(item.id);
         titleBtn.className =
           'block max-w-full cursor-pointer text-left font-display text-[0.98rem] font-medium leading-snug text-tinta hover:text-caneta hover:underline sm:truncate';
-        titleBtn.textContent = item.title;
+        titleBtn.textContent = item.resourceTitle;
         middle.appendChild(titleBtn);
 
-        if (isDistinctVerifiedTitle(item.title, item.verifiedTitle)) {
+        const secondary = getSecondaryLine(item);
+        if (secondary) {
           const sub = document.createElement('p');
           sub.className = 'mt-0.5 truncate font-mono text-[11px] text-tinta-suave';
-          sub.textContent = item.verifiedTitle;
+          sub.textContent = secondary;
           middle.appendChild(sub);
         }
 
@@ -1075,8 +1247,8 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
 
         if (item.state === 'review') {
           const rev = document.createElement('span');
-          rev.className = 'font-mono text-[10px] uppercase text-tinta-suave';
-          rev.textContent = '[revisão]';
+          rev.className = 'font-mono text-[10px] uppercase text-status-review';
+          rev.textContent = d.reviewTag;
           right.appendChild(rev);
         }
 
@@ -1094,8 +1266,8 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
           a.href = toHref(firstValidLink);
           a.target = '_blank';
           a.rel = 'noopener noreferrer';
-          a.title = `Abrir ${firstValidLink}`;
-          a.setAttribute('aria-label', `Abrir link direto de ${item.resourceTitle}`);
+          a.title = fmt(d.openDirect, { url: firstValidLink });
+          a.setAttribute('aria-label', fmt(d.openDirectAria, { title: item.resourceTitle }));
           a.className = 'font-mono text-xs text-caneta no-underline hover:text-terracota';
           a.textContent = '↗';
           right.appendChild(a);
@@ -1106,6 +1278,7 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
       }
 
       function createGridCard(item) {
+        const d = t();
         const card = document.createElement('article');
         card.className =
           'flex h-full flex-col justify-between rounded-none border border-linha bg-papel-ficha p-4 transition-colors hover:border-caneta';
@@ -1126,15 +1299,15 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
         if (item.mentions > 1) {
           const m = document.createElement('span');
           m.className = 'font-medium text-terracota';
-          m.title = `${item.mentions} menções no canal`;
+          m.title = fmt(d.mentionsTitle, { n: item.mentions });
           m.textContent = `${item.mentions}×`;
           leftMeta.appendChild(m);
         }
 
         if (item.state === 'review') {
           const rev = document.createElement('span');
-          rev.className = 'text-[10px] uppercase';
-          rev.textContent = '[revisão]';
+          rev.className = 'text-[10px] uppercase text-status-review';
+          rev.textContent = d.reviewTag;
           leftMeta.appendChild(rev);
         }
 
@@ -1145,7 +1318,7 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
 
         const validLinks = (item.links || []).filter(isValidLink);
         const countSpan = document.createElement('span');
-        countSpan.textContent = `${validLinks.length} ${validLinks.length === 1 ? 'link' : 'links'}`;
+        countSpan.textContent = `${validLinks.length} ${validLinks.length === 1 ? d.linkSingular : d.linkPlural}`;
         rightMeta.appendChild(countSpan);
 
         if (validLinks[0]) {
@@ -1153,8 +1326,8 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
           a.href = toHref(validLinks[0]);
           a.target = '_blank';
           a.rel = 'noopener noreferrer';
-          a.title = `Abrir ${validLinks[0]}`;
-          a.setAttribute('aria-label', `Abrir link direto de ${item.resourceTitle}`);
+          a.title = fmt(d.openDirect, { url: validLinks[0] });
+          a.setAttribute('aria-label', fmt(d.openDirectAria, { title: item.resourceTitle }));
           a.className = 'text-caneta no-underline hover:text-terracota';
           a.textContent = '↗';
           rightMeta.appendChild(a);
@@ -1168,13 +1341,14 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
         titleBtn.dataset.openId = String(item.id);
         titleBtn.className =
           'mt-2 block w-full cursor-pointer text-left font-display text-base font-medium leading-snug text-tinta hover:text-caneta hover:underline';
-        titleBtn.textContent = item.title;
+        titleBtn.textContent = item.resourceTitle;
         top.appendChild(titleBtn);
 
-        if (isDistinctVerifiedTitle(item.title, item.verifiedTitle)) {
+        const secondary = getSecondaryLine(item);
+        if (secondary) {
           const sub = document.createElement('p');
           sub.className = 'mt-1.5 font-mono text-[11px] leading-snug text-tinta-suave';
-          sub.textContent = item.verifiedTitle;
+          sub.textContent = secondary;
           top.appendChild(sub);
         }
 
@@ -1193,8 +1367,9 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
 
       function getFallbackTags(item) {
         const out = [];
-        if (item.resourceType) {
-          out.push(`#${normalize(item.resourceType).replace(/[^a-z0-9]+/g, '')}`);
+        const localizedType = getTypeLabel(item.resourceType);
+        if (localizedType) {
+          out.push(`#${normalize(localizedType).replace(/[^a-z0-9]+/g, '')}`);
         }
         if (item.domain) {
           out.push(item.domain);
@@ -1203,6 +1378,7 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
       }
 
       function createSheetTable(slice) {
+        const d = t();
         const scroller = document.createElement('div');
         scroller.className = 'overflow-x-auto border border-linha bg-papel';
 
@@ -1214,12 +1390,12 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
 
         const headerRow = document.createElement('tr');
         const columns = [
-          { key: 'resource', label: 'Recurso', sortable: true, cls: 'w-[38%] px-3 py-2.5' },
-          { key: 'type', label: 'Tipo', sortable: false, cls: 'w-[10%] px-3 py-2.5' },
-          { key: 'track', label: 'Trilha', sortable: false, cls: 'w-[13%] px-3 py-2.5' },
-          { key: 'tags', label: 'Tags', sortable: false, cls: 'w-[19%] px-3 py-2.5' },
-          { key: 'domain', label: 'Domínio', sortable: true, cls: 'w-[13%] px-3 py-2.5' },
-          { key: 'mentions', label: 'Menções', sortable: true, cls: 'w-[7%] px-3 py-2.5 text-right' },
+          { key: 'resource', label: d.colResource, sortable: true, cls: 'w-[38%] px-3 py-2.5' },
+          { key: 'type', label: d.colType, sortable: false, cls: 'w-[10%] px-3 py-2.5' },
+          { key: 'track', label: d.colTrack, sortable: false, cls: 'w-[13%] px-3 py-2.5' },
+          { key: 'tags', label: d.colTags, sortable: false, cls: 'w-[19%] px-3 py-2.5' },
+          { key: 'domain', label: d.colDomain, sortable: true, cls: 'w-[13%] px-3 py-2.5' },
+          { key: 'mentions', label: d.colMentions, sortable: true, cls: 'w-[7%] px-3 py-2.5 text-right' },
         ];
 
         for (const col of columns) {
@@ -1255,7 +1431,7 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
           const tr = document.createElement('tr');
           tr.className = 'transition-colors hover:bg-papel-ficha/60';
 
-          // 1. Recurso
+          // 1. Resource (original title preserved + optional title_pt/title_en secondary line)
           const tdRes = document.createElement('td');
           tdRes.className = 'border-r border-linha px-3 py-2 align-top';
 
@@ -1276,8 +1452,8 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
             a.href = toHref(firstValidLink);
             a.target = '_blank';
             a.rel = 'noopener noreferrer';
-            a.title = `Abrir ${firstValidLink}`;
-            a.setAttribute('aria-label', `Abrir link direto de ${item.resourceTitle}`);
+            a.title = fmt(d.openDirect, { url: firstValidLink });
+            a.setAttribute('aria-label', fmt(d.openDirectAria, { title: item.resourceTitle }));
             a.className = 'shrink-0 font-mono text-xs text-caneta no-underline hover:text-terracota';
             a.textContent = '↗';
             resWrap.appendChild(a);
@@ -1285,28 +1461,36 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
 
           tdRes.appendChild(resWrap);
 
+          const localizedSub = getLocalizedTitle(item).text;
+          if (localizedSub) {
+            const locP = document.createElement('p');
+            locP.className = 'mt-0.5 font-mono text-[11px] leading-snug text-tinta-suave';
+            locP.textContent = localizedSub;
+            tdRes.appendChild(locP);
+          }
+
           if (item.state === 'review') {
             const rev = document.createElement('span');
-            rev.className = 'mt-0.5 inline-block font-mono text-[10px] uppercase text-tinta-suave';
-            rev.textContent = '[revisão]';
+            rev.className = 'mt-0.5 inline-block font-mono text-[10px] uppercase text-status-review';
+            rev.textContent = d.reviewTag;
             tdRes.appendChild(rev);
           }
           tr.appendChild(tdRes);
 
-          // 2. Tipo
+          // 2. Type
           const tdType = document.createElement('td');
           tdType.className = 'border-r border-linha px-3 py-2 align-top font-mono text-[11px] text-tinta';
-          tdType.textContent = item.resourceType;
+          tdType.textContent = getTypeLabel(item.resourceType);
           tr.appendChild(tdType);
 
-          // 3. Trilha
+          // 3. Track
           const tdTrack = document.createElement('td');
           tdTrack.className = 'border-r border-linha px-3 py-2 align-top font-mono text-[11px] text-tinta-suave';
-          tdTrack.title = item.trackName;
-          tdTrack.textContent = item.trackShort;
+          tdTrack.title = getTrackLabel(item.trackName);
+          tdTrack.textContent = getTrackShortLabel(item.trackName, item.trackShort);
           tr.appendChild(tdTrack);
 
-          // 4. Tags (up to 3, excluding #simulacao; optional fallback from Tipo/Domínio)
+          // 4. Tags (up to 3, excluding #simulacao; optional fallback from Type/Domain)
           const tdTags = document.createElement('td');
           tdTags.className = 'border-r border-linha px-3 py-2 align-top font-mono text-[11px] text-tinta-suave break-words';
           const realTags = (item.displayTags || []).slice(0, 3);
@@ -1317,7 +1501,7 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
             if (fallback.length > 0) {
               const fbSpan = document.createElement('span');
               fbSpan.className = 'italic opacity-75';
-              fbSpan.title = 'Fallback derivado de Tipo e Domínio';
+              fbSpan.title = d.tagFallbackTooltip;
               fbSpan.textContent = fallback.join(', ');
               tdTags.appendChild(fbSpan);
             } else {
@@ -1328,13 +1512,13 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
           }
           tr.appendChild(tdTags);
 
-          // 5. Domínio (host without www.)
+          // 5. Domain (host without www.)
           const tdDom = document.createElement('td');
           tdDom.className = 'border-r border-linha px-3 py-2 align-top font-mono text-[11px] text-tinta-suave';
           tdDom.textContent = item.domain || '—';
           tr.appendChild(tdDom);
 
-          // 6. Menções
+          // 6. Mentions
           const tdMent = document.createElement('td');
           tdMent.className = 'px-3 py-2 align-top text-right font-mono text-[11px]';
           if (item.mentions > 1) {
@@ -1389,27 +1573,49 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
           },
           onStatusChange(info) {
             if (!graphMeta) return;
+            const d = t();
             if (!info.isFocused) {
-              graphMeta.textContent = `${info.trackCount} trilhas, ${info.tagCount} tags (visão panorâmica)`;
+              graphMeta.textContent = fmt(d.graphMetaOverview, {
+                tracks: info.trackCount,
+                tags: info.tagCount,
+              });
             } else if (info.truncated) {
-              graphMeta.textContent = `${info.trackCount} trilhas, ${info.tagCount} tags, ${info.shownItems} de ${info.totalMatchedItems} itens`;
+              graphMeta.textContent = fmt(d.graphMetaTruncated, {
+                tracks: info.trackCount,
+                tags: info.tagCount,
+                shown: info.shownItems,
+                total: info.totalMatchedItems,
+              });
             } else {
-              graphMeta.textContent = `${info.trackCount} trilhas, ${info.tagCount} tags, ${info.shownItems} itens`;
+              graphMeta.textContent = fmt(d.graphMetaFocused, {
+                tracks: info.trackCount,
+                tags: info.tagCount,
+                shown: info.shownItems,
+              });
             }
           },
           onHoverChange(node) {
             if (!graphHoverInfo) return;
+            const d = t();
             if (!node) {
-              graphHoverInfo.textContent =
-                'Clique em uma trilha ou tag para expandir os itens; arraste para mover e use scroll/pinça para zoom.';
+              graphHoverInfo.textContent = d.graphHint;
               return;
             }
             if (node.kind === 'track') {
-              graphHoverInfo.textContent = `Trilha: ${node.label} (${node.count} itens) — clique para filtrar`;
+              graphHoverInfo.textContent = fmt(d.graphHoverTrack, {
+                label: getTrackLabel(node.label),
+                count: node.count,
+              });
             } else if (node.kind === 'tag') {
-              graphHoverInfo.textContent = `Tag: ${node.label} (${node.count} itens) — clique para focar subgrafo`;
+              graphHoverInfo.textContent = fmt(d.graphHoverTag, {
+                label: node.label,
+                count: node.count,
+              });
             } else {
-              graphHoverInfo.textContent = `${node.date} · ${node.label} — clique para abrir resumo e links`;
+              graphHoverInfo.textContent = fmt(d.graphHoverItem, {
+                date: node.date,
+                label: node.label,
+              });
             }
           },
         });
@@ -1432,6 +1638,7 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
       }
 
       function renderResults() {
+        const d = t();
         const hasFilters =
           activeTrack !== 'all' ||
           Boolean(activeTag) ||
@@ -1450,13 +1657,13 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
         }
 
         const parts = [];
-        if (activeTrack !== 'all' && activeTrackName) parts.push(`"${activeTrackName}"`);
-        if (onlyEssentials) parts.push('Essenciais');
-        if (activeType !== 'all') parts.push(activeType);
+        if (activeTrack !== 'all' && activeTrackName) parts.push(`"${getTrackLabel(activeTrackName)}"`);
+        if (onlyEssentials) parts.push(d.essentials);
+        if (activeType !== 'all') parts.push(getTypeLabel(activeType));
         if (activeTag) parts.push(activeTagLabel || activeTag);
         if (activeYear !== 'all') parts.push(activeYear);
-        if (includeReview) parts.push('+ em revisão');
-        if (query.trim()) parts.push(`busca "${query.trim()}"`);
+        if (includeReview) parts.push(d.statusReviewSuffix);
+        if (query.trim()) parts.push(`${d.statusSearchPrefix} "${query.trim()}"`);
         const suffix = parts.length > 0 ? ` (${parts.join(', ')})` : '';
 
         const totalMatched = filteredEntries.length;
@@ -1470,8 +1677,8 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
           if (statusEl) {
             statusEl.textContent =
               totalMatched === totalOk && !hasFilters
-                ? `Grafo panorâmico de ${totalOk} itens verificados em ${tracks.length} trilhas`
-                : `Subgrafo com ${totalMatched} itens encontrados${suffix}`;
+                ? fmt(d.statusGraphOverview, { total: totalOk, tracks: tracks.length })
+                : fmt(d.statusGraphSub, { total: totalMatched, suffix });
           }
 
           if (totalMatched > 0) {
@@ -1517,7 +1724,7 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
           if (remaining > 0) {
             paginationWrap.hidden = false;
             const nextStep = Math.min(pageSize, remaining);
-            loadMoreBtn.textContent = `Mostrar mais (+${nextStep} · ${remaining} restantes)`;
+            loadMoreBtn.textContent = fmt(d.loadMore, { next: nextStep, remaining });
           } else {
             paginationWrap.hidden = true;
           }
@@ -1529,9 +1736,13 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
 
         if (statusEl) {
           if (totalMatched === totalOk && !hasFilters) {
-            statusEl.textContent = `Exibindo ${slice.length} de ${totalOk} itens verificados`;
+            statusEl.textContent = fmt(d.statusVerified, { shown: slice.length, total: totalOk });
           } else {
-            statusEl.textContent = `Exibindo ${slice.length} de ${totalMatched} itens encontrados${suffix}`;
+            statusEl.textContent = fmt(d.statusFiltered, {
+              shown: slice.length,
+              total: totalMatched,
+              suffix,
+            });
           }
         }
       }
@@ -1551,7 +1762,6 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
             const cmp = a.sortDomain.localeCompare(b.sortDomain) * factor;
             return cmp !== 0 ? cmp : a.sortTitle.localeCompare(b.sortTitle);
           }
-          // resource
           return a.sortTitle.localeCompare(b.sortTitle) * factor;
         });
       }
@@ -1594,12 +1804,15 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
       }
 
       function exportFilteredCsv() {
+        const d = t();
         const csvEscape = (val) => {
           const s = String(val ?? '');
           return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
         };
 
-        const header = ['Recurso', 'URL', 'Tipo', 'Trilha', 'Tags', 'Dominio', 'Mencoes', 'Data', 'Estado'];
+        const header = Array.isArray(d.csvHeaders)
+          ? d.csvHeaders
+          : ['Recurso', 'URL', 'Tipo', 'Trilha', 'Tags', 'Dominio', 'Mencoes', 'Data', 'Estado'];
         const rows = [header.map(csvEscape).join(',')];
 
         for (const { item } of filteredEntries) {
@@ -1614,8 +1827,8 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
           const row = [
             item.resourceTitle,
             rawUrl ? toHref(rawUrl) : '',
-            item.resourceType,
-            item.trackName,
+            getTypeLabel(item.resourceType),
+            getTrackLabel(item.trackName),
             csvTags,
             item.domain || '',
             item.mentions,
@@ -1637,26 +1850,38 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
         URL.revokeObjectURL(url);
       }
 
-      function openItemDialog(id) {
-        const item = itemsById.get(String(id));
-        if (!item || !dialog) return;
-
-        if (dialogTrack) dialogTrack.textContent = `${item.trackName} · ${item.resourceType}`;
-        if (dialogMetaLine) {
-          const metaParts = [item.date];
-          if (item.mentions > 1) metaParts.push(`${item.mentions} menções no @simulacao`);
-          if (item.state === 'review') metaParts.push('em revisão');
-          dialogMetaLine.textContent = metaParts.filter(Boolean).join(' · ');
+      function populateDialog(item) {
+        const d = t();
+        if (dialogTrack) {
+          dialogTrack.textContent = `${getTrackLabel(item.trackName)} · ${getTypeLabel(item.resourceType)}`;
         }
-        if (dialogTitle) dialogTitle.textContent = item.title || '';
+        if (dialogMetaLine) {
+          dialogMetaLine.textContent = '';
+          const metaParts = [item.date];
+          if (item.mentions > 1) metaParts.push(fmt(d.mentionsDialog, { n: item.mentions }));
+          dialogMetaLine.appendChild(document.createTextNode(metaParts.filter(Boolean).join(' · ')));
 
-        if (dialogVerifiedTitle) {
-          if (isDistinctVerifiedTitle(item.title, item.verifiedTitle)) {
-            dialogVerifiedTitle.hidden = false;
-            dialogVerifiedTitle.textContent = `Título verificado: ${item.verifiedTitle}`;
+          const statusSpan = document.createElement('span');
+          statusSpan.className =
+            item.state === 'review' ? 'ml-2 text-status-review' : 'ml-2 text-status-ok';
+          statusSpan.textContent = `· ${item.state === 'review' ? d.reviewMeta : d.verifiedTag}`;
+          dialogMetaLine.appendChild(statusSpan);
+        }
+
+        // Preserve original resource title prominently
+        if (dialogTitle) dialogTitle.textContent = item.resourceTitle || '';
+
+        if (dialogSecondaryTitle) {
+          const loc = getLocalizedTitle(item);
+          if (loc.text) {
+            dialogSecondaryTitle.hidden = false;
+            dialogSecondaryTitle.textContent = `${d.dialogLocalizedTitle} ${loc.text}`;
+          } else if (item.verifiedTitle && isDistinctText(item.resourceTitle, item.title)) {
+            dialogSecondaryTitle.hidden = false;
+            dialogSecondaryTitle.textContent = item.title;
           } else {
-            dialogVerifiedTitle.hidden = true;
-            dialogVerifiedTitle.textContent = '';
+            dialogSecondaryTitle.hidden = true;
+            dialogSecondaryTitle.textContent = '';
           }
         }
 
@@ -1713,7 +1938,13 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
             dialogTagsWrap.hidden = true;
           }
         }
+      }
 
+      function openItemDialog(id) {
+        const item = itemsById.get(String(id));
+        if (!item || !dialog) return;
+        openDialogItemId = String(id);
+        populateDialog(item);
         if (typeof dialog.showModal === 'function') {
           dialog.showModal();
         }
@@ -1778,7 +2009,7 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
       if (trackSelect) {
         trackSelect.addEventListener('change', () => {
           activeTrack = trackSelect.value || 'all';
-          const found = tracks.find((t) => String(t.index) === activeTrack);
+          const found = tracks.find((tr) => String(tr.index) === activeTrack);
           activeTrackName = found ? found.name : '';
           updateTrackStyles();
           computeAndRender(true);
@@ -1872,6 +2103,9 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
       }
 
       if (dialog) {
+        dialog.addEventListener('close', () => {
+          openDialogItemId = null;
+        });
         dialog.addEventListener('click', (event) => {
           if (event.target === dialog) {
             dialog.close();
@@ -1879,7 +2113,35 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
         });
       }
 
+      const onThemeChange = () => {
+        graphApi?.redraw();
+      };
+
+      const onLangChange = () => {
+        const nextLang = getLang();
+        if (nextLang === currentLang) return;
+        currentLang = nextLang;
+        applyStaticLabels();
+        renderResults();
+        if (dialog?.open && openDialogItemId) {
+          const openItem = itemsById.get(openDialogItemId);
+          if (openItem) populateDialog(openItem);
+        }
+      };
+
+      window.addEventListener('lgrando:themechange', onThemeChange);
+      window.addEventListener('lgrando:langchange', onLangChange);
+
+      // Sync initial language immediately if user selected EN before visiting /roadmaps/
+      currentLang = getLang();
+      applyStaticLabels();
+      if (currentLang !== 'pt') {
+        renderResults();
+      }
+
       window.__destroyRoadmapGraph = () => {
+        window.removeEventListener('lgrando:themechange', onThemeChange);
+        window.removeEventListener('lgrando:langchange', onLangChange);
         graphApi?.destroy();
         graphApi = null;
       };

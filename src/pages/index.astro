@@ -49,10 +49,10 @@ const recentPosts = allPosts.slice(0, 5);
             <line x1="48" y1="18" x2="54" y2="50" />
             <line x1="16" y1="44" x2="54" y2="50" />
             <line x1="80" y1="30" x2="54" y2="50" />
-            <circle cx="16" cy="44" r="3.5" fill="var(--color-papel)" />
-            <circle cx="48" cy="18" r="4.5" fill="var(--color-papel)" />
-            <circle cx="80" cy="30" r="3.5" fill="var(--color-papel)" />
-            <circle cx="54" cy="50" r="3.5" fill="var(--color-papel)" />
+            <circle cx="16" cy="44" r="3.5" fill="var(--bg)" />
+            <circle cx="48" cy="18" r="4.5" fill="var(--bg)" />
+            <circle cx="80" cy="30" r="3.5" fill="var(--bg)" />
+            <circle cx="54" cy="50" r="3.5" fill="var(--bg)" />
           </svg>
         </div>
 
@@ -62,7 +62,7 @@ const recentPosts = allPosts.slice(0, 5);
 
         <!-- Current 2026 Appointments -->
         <div class="mt-6 border border-linha bg-papel-ficha p-4">
-          <h2 class="font-display text-base font-semibold text-tinta">
+          <h2 data-i18n="home.currentAppointments" class="font-display text-base font-semibold text-tinta">
             Current Appointments
           </h2>
           <ul class="mt-3 space-y-2.5 text-sm">
@@ -82,10 +82,15 @@ const recentPosts = allPosts.slice(0, 5);
       <!-- Selected Publications -->
       <section aria-labelledby="pub-heading" class="border-b border-linha pb-8">
         <div class="mb-4 flex items-baseline justify-between gap-4 border-b border-linha pb-2">
-          <h2 id="pub-heading" class="font-display text-2xl font-semibold text-tinta">
+          <h2 id="pub-heading" data-i18n="home.selectedPublications" class="font-display text-2xl font-semibold text-tinta">
             Selected Publications
           </h2>
-          <a href="/publications/" class="font-mono text-xs uppercase tracking-[0.08em] underline">
+          <a
+            href="/publications/"
+            data-i18n="home.allCount"
+            data-i18n-count={String(allPublications.length)}
+            class="font-mono text-xs uppercase tracking-[0.08em] underline"
+          >
             All {allPublications.length}
           </a>
         </div>
@@ -98,10 +103,15 @@ const recentPosts = allPosts.slice(0, 5);
       <!-- Recent Talks & Events -->
       <section aria-labelledby="talks-heading" class="border-b border-linha pb-8">
         <div class="mb-4 flex items-baseline justify-between gap-4 border-b border-linha pb-2">
-          <h2 id="talks-heading" class="font-display text-2xl font-semibold text-tinta">
+          <h2 id="talks-heading" data-i18n="home.recentTalks" class="font-display text-2xl font-semibold text-tinta">
             Recent Talks &amp; Events
           </h2>
-          <a href="/event/" class="font-mono text-xs uppercase tracking-[0.08em] underline">
+          <a
+            href="/event/"
+            data-i18n="home.allCount"
+            data-i18n-count={String(allEvents.length)}
+            class="font-mono text-xs uppercase tracking-[0.08em] underline"
+          >
             All {allEvents.length}
           </a>
         </div>
@@ -114,10 +124,15 @@ const recentPosts = allPosts.slice(0, 5);
       <!-- Recent Notes -->
       <section aria-labelledby="notes-heading">
         <div class="mb-4 flex items-baseline justify-between gap-4 border-b border-linha pb-2">
-          <h2 id="notes-heading" class="font-display text-2xl font-semibold text-tinta">
+          <h2 id="notes-heading" data-i18n="home.recentNotes" class="font-display text-2xl font-semibold text-tinta">
             Recent Notes &amp; Tutorials
           </h2>
-          <a href="/post/" class="font-mono text-xs uppercase tracking-[0.08em] underline">
+          <a
+            href="/post/"
+            data-i18n="home.allCount"
+            data-i18n-count={String(allPosts.length)}
+            class="font-mono text-xs uppercase tracking-[0.08em] underline"
+          >
             All {allPosts.length}
           </a>
         </div>
@@ -133,6 +148,7 @@ const recentPosts = allPosts.slice(0, 5);
       <section class="border border-linha bg-papel-ficha p-5">
         <h2
           id="about-links-heading"
+          data-i18n="home.aboutLinks"
           class="border-b border-linha pb-2 font-display text-lg font-semibold text-tinta"
         >
           About &amp; Links
@@ -170,12 +186,12 @@ const recentPosts = allPosts.slice(0, 5);
         </ul>
 
         <div class="mt-4 border-t border-linha pt-3 font-mono text-xs">
-          <a href="/cv/" class="font-medium underline">Read full Curriculum Vitae</a>
+          <a href="/cv/" data-i18n="home.readFullCv" class="font-medium underline">Read full Curriculum Vitae</a>
         </div>
       </section>
 
       <section class="border-t border-linha pt-5">
-        <h2 class="font-display text-lg font-semibold text-tinta">
+        <h2 data-i18n="home.researchInterests" class="font-display text-lg font-semibold text-tinta">
           Research Interests
         </h2>
         <ul class="mt-3 space-y-1.5 text-sm text-tinta-suave">
@@ -191,7 +207,7 @@ const recentPosts = allPosts.slice(0, 5);
       <CitationMetrics compact={true} />
 
       <section class="border-t border-linha pt-5">
-        <h2 class="font-display text-lg font-semibold text-tinta">
+        <h2 data-i18n="home.curriculumPdfs" class="font-display text-lg font-semibold text-tinta">
           Curriculum PDFs
         </h2>
         <p class="mt-1 font-mono text-[11px] text-tinta-suave">{site.resumes.updatedLabel}</p>

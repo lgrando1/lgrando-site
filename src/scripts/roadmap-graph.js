@@ -8,15 +8,32 @@ import {
   forceY,
 } from 'd3-force';
 
-const COLORS = {
-  paper: '#F4EFE6',
-  cardPaper: '#EAE2D3',
-  ink: '#23201C',
-  mutedInk: '#5C544B',
-  rule: '#CFC5B4',
-  pen: '#2B4C65',
-  terracotta: '#9E3F24',
+const FALLBACK_COLORS = {
+  paper: '#ffffff',
+  cardPaper: '#f3f4f6',
+  ink: '#111827',
+  mutedInk: '#374151',
+  rule: '#e5e7eb',
+  pen: '#1d4ed8',
+  terracotta: '#b45309',
 };
+
+function readThemeColors() {
+  if (typeof window === 'undefined' || !document.documentElement) {
+    return FALLBACK_COLORS;
+  }
+  const styles = getComputedStyle(document.documentElement);
+  const pick = (name, fallback) => styles.getPropertyValue(name).trim() || fallback;
+  return {
+    paper: pick('--bg', FALLBACK_COLORS.paper),
+    cardPaper: pick('--surface', FALLBACK_COLORS.cardPaper),
+    ink: pick('--ink', FALLBACK_COLORS.ink),
+    mutedInk: pick('--muted', FALLBACK_COLORS.mutedInk),
+    rule: pick('--border', FALLBACK_COLORS.rule),
+    pen: pick('--accent', FALLBACK_COLORS.pen),
+    terracotta: pick('--highlight', FALLBACK_COLORS.terracotta),
+  };
+}
 
 const MAX_ITEM_NODES = 280;
 
@@ -441,11 +458,12 @@ export function createRoadmapGraph({
 
   function draw() {
     if (destroyed || !canvas.isConnected) return;
+    const COLORS = readThemeColors();
 
     ctx.save();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    // Paper-card background
+    // Theme surface background
     ctx.fillStyle = COLORS.cardPaper;
     ctx.fillRect(0, 0, width, height);
 
@@ -755,6 +773,9 @@ export function createRoadmapGraph({
       zoomBy(1 / 1.25);
     },
     fit: fitToGraph,
+    redraw() {
+      if (active) scheduleDraw();
+    },
     destroy() {
       destroyed = true;
       active = false;

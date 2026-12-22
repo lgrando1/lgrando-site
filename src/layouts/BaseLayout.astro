@@ -2,6 +2,7 @@
 import '../styles/global.css';
 import 'katex/dist/katex.min.css';
 import { site } from '../data/site';
+import { globalI18n } from '../i18n';
 
 interface Props {
   title?: string;
@@ -17,6 +18,7 @@ const {
   currentPath = Astro.url.pathname,
 } = Astro.props;
 
+const defaultLang = lang === 'pt-BR' ? 'pt' : 'en';
 const canonicalUrl = new URL(currentPath, site.url).toString();
 const fullTitle = title === site.displayTitle ? title : `${title} — ${site.name}`;
 
@@ -25,13 +27,42 @@ const isActive = (href: string) => {
   if (href === '/event/') return currentPath.startsWith('/event/') || currentPath.startsWith('/talk/');
   return currentPath.startsWith(href);
 };
+
+const navI18nKeys: Record<string, string> = {
+  '/': 'nav.home',
+  '/publications/': 'nav.publications',
+  '/event/': 'nav.talks',
+  '/post/': 'nav.notes',
+  '/roadmaps/': 'nav.roadmaps',
+  '/cv/': 'nav.cv',
+};
+
+const serializedGlobalI18n = JSON.stringify(globalI18n).replace(/</g, '\\u003c');
 ---
 
 <!doctype html>
-<html lang={lang}>
+<html lang={lang} data-theme="preprint" data-lang={defaultLang} data-default-lang={defaultLang}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script is:inline>
+      (function () {
+        var root = document.documentElement;
+        var defLang = root.getAttribute('data-default-lang') === 'pt' ? 'pt' : 'en';
+        try {
+          var savedTheme = localStorage.getItem('lgrando-theme');
+          var theme = savedTheme === 'dark' ? 'dark' : 'preprint';
+          root.setAttribute('data-theme', theme);
+
+          var savedLang = localStorage.getItem('lgrando-lang');
+          var lang = savedLang === 'pt' || savedLang === 'en' ? savedLang : defLang;
+          root.setAttribute('data-lang', lang);
+        } catch {
+          root.setAttribute('data-theme', 'preprint');
+          root.setAttribute('data-lang', defLang);
+        }
+      })();
+    </script>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonicalUrl} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -43,16 +74,168 @@ const isActive = (href: string) => {
     />
     <title>{fullTitle}</title>
     <script src="/js/htmx.min.js" defer></script>
+    <script id="lgrando-global-i18n" type="application/json" set:html={serializedGlobalI18n}></script>
     <script is:inline>
       if (!window.__lgrandoUiInit) {
         window.__lgrandoUiInit = true;
-        document.addEventListener('click', async (event) => {
-          const filterBtn = event.target?.closest?.('[data-filter-group] [data-filter-btn]');
+
+        var getGlobalDict = function () {
+          if (window.__lgrandoGlobalDict) return window.__lgrandoGlobalDict;
+          var el = document.getElementById('lgrando-global-i18n');
+          try {
+            window.__lgrandoGlobalDict = el ? JSON.parse(el.textContent || '{}') : {};
+          } catch {
+            window.__lgrandoGlobalDict = {};
+          }
+          return window.__lgrandoGlobalDict;
+        };
+
+        var lookupPath = function (obj, pathStr) {
+          var parts = String(pathStr || '').split('.');
+          var cur = obj;
+          for (var i = 0; i < parts.length; i += 1) {
+            if (!cur || typeof cur !== 'object') return undefined;
+            cur = cur[parts[i]];
+          }
+          return cur;
+        };
+
+        var getActiveTheme = function () {
+          return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'preprint';
+        };
+
+        var getActiveLang = function () {
+          var attr = document.documentElement.getAttribute('data-lang');
+          if (attr === 'pt' || attr === 'en') return attr;
+          return document.documentElement.getAttribute('data-default-lang') === 'pt' ? 'pt' : 'en';
+        };
+
+        var applyChromeTranslations = function (lang) {
+          var dict = getGlobalDict()[lang];
+          if (!dict) return;
+
+          var nodes = document.querySelectorAll('[data-i18n]');
+          for (var i = 0; i < nodes.length; i += 1) {
+            var el = nodes[i];
+            var key = el.getAttribute('data-i18n');
+            var val = lookupPath(dict, key);
+            if (typeof val !== 'string') continue;
+
+            var count = el.getAttribute('data-i18n-count');
+            if (count !== null) {
+              val = val.replace('{count}', count);
+            }
+            var date = el.getAttribute('data-i18n-date');
+            if (date !== null) {
+              val = val.replace('{date}', date);
+            }
+            el.textContent = val;
+          }
+
+          var ariaNodes = document.querySelectorAll('[data-i18n-aria]');
+          for (var j = 0; j < ariaNodes.length; j += 1) {
+            var aEl = ariaNodes[j];
+            var aKey = aEl.getAttribute('data-i18n-aria');
+            var aVal = lookupPath(dict, aKey);
+            if (typeof aVal === 'string') {
+              aEl.setAttribute('aria-label', aVal);
+            }
+          }
+        };
+
+        var syncChromeControls = function () {
+          var theme = getActiveTheme();
+          var lang = getActiveLang();
+
+          var themeBtns = document.querySelectorAll('[data-theme-btn]');
+          for (var i = 0; i < themeBtns.length; i += 1) {
+            var tBtn = themeBtns[i];
+            var tActive = tBtn.getAttribute('data-theme-btn') === theme;
+            tBtn.setAttribute('aria-pressed', tActive ? 'true' : 'false');
+            tBtn.classList.toggle('bg-tinta', tActive);
+            tBtn.classList.toggle('text-papel', tActive);
+            tBtn.classList.toggle('bg-papel-ficha', !tActive);
+            tBtn.classList.toggle('text-tinta-suave', !tActive);
+          }
+
+          var langBtns = document.querySelectorAll('[data-lang-btn]');
+          for (var j = 0; j < langBtns.length; j += 1) {
+            var lBtn = langBtns[j];
+            var lActive = lBtn.getAttribute('data-lang-btn') === lang;
+            lBtn.setAttribute('aria-pressed', lActive ? 'true' : 'false');
+            lBtn.classList.toggle('bg-tinta', lActive);
+            lBtn.classList.toggle('text-papel', lActive);
+            lBtn.classList.toggle('bg-papel-ficha', !lActive);
+            lBtn.classList.toggle('text-tinta-suave', !lActive);
+          }
+
+          applyChromeTranslations(lang);
+        };
+
+        window.__lgrandoSyncChrome = syncChromeControls;
+
+        window.__lgrandoSetTheme = function (nextTheme) {
+          var theme = nextTheme === 'dark' ? 'dark' : 'preprint';
+          document.documentElement.setAttribute('data-theme', theme);
+          try {
+            localStorage.setItem('lgrando-theme', theme);
+          } catch {
+            // Ignore storage restrictions
+          }
+          syncChromeControls();
+          window.dispatchEvent(new CustomEvent('lgrando:themechange', { detail: { theme: theme } }));
+        };
+
+        window.__lgrandoSetLang = function (nextLang) {
+          var lang = nextLang === 'pt' ? 'pt' : 'en';
+          document.documentElement.setAttribute('data-lang', lang);
+          try {
+            localStorage.setItem('lgrando-lang', lang);
+          } catch {
+            // Ignore storage restrictions
+          }
+          syncChromeControls();
+          window.dispatchEvent(new CustomEvent('lgrando:langchange', { detail: { lang: lang } }));
+        };
+
+        document.addEventListener('DOMContentLoaded', syncChromeControls);
+        document.addEventListener('htmx:afterSwap', function () {
+          try {
+            var savedTheme = localStorage.getItem('lgrando-theme');
+            if (savedTheme === 'dark' || savedTheme === 'preprint') {
+              document.documentElement.setAttribute('data-theme', savedTheme);
+            }
+            var savedLang = localStorage.getItem('lgrando-lang');
+            if (savedLang === 'pt' || savedLang === 'en') {
+              document.documentElement.setAttribute('data-lang', savedLang);
+            }
+          } catch {
+            // Keep current attributes
+          }
+          syncChromeControls();
+        });
+
+        document.addEventListener('click', async function (event) {
+          var themeBtn = event.target?.closest?.('[data-theme-btn]');
+          if (themeBtn) {
+            window.__lgrandoSetTheme(themeBtn.getAttribute('data-theme-btn'));
+            return;
+          }
+
+          var langBtn = event.target?.closest?.('[data-lang-btn]');
+          if (langBtn) {
+            window.__lgrandoSetLang(langBtn.getAttribute('data-lang-btn'));
+            return;
+          }
+
+          var filterBtn = event.target?.closest?.('[data-filter-group] [data-filter-btn]');
           if (filterBtn) {
-            const group = filterBtn.closest('[data-filter-group]');
+            var group = filterBtn.closest('[data-filter-group]');
             if (group) {
-              for (const item of group.querySelectorAll('[data-filter-btn]')) {
-                const active = item === filterBtn;
+              var items = group.querySelectorAll('[data-filter-btn]');
+              for (var k = 0; k < items.length; k += 1) {
+                var item = items[k];
+                var active = item === filterBtn;
                 item.setAttribute('aria-pressed', active ? 'true' : 'false');
                 item.classList.toggle('border-tinta', active);
                 item.classList.toggle('bg-tinta', active);
@@ -65,15 +248,15 @@ const isActive = (href: string) => {
             return;
           }
 
-          const copyBtn = event.target?.closest?.('[data-copy-bibtex]');
+          var copyBtn = event.target?.closest?.('[data-copy-bibtex]');
           if (copyBtn) {
-            const code = document.getElementById('bibtex-block')?.textContent;
+            var code = document.getElementById('bibtex-block')?.textContent;
             if (!code) return;
             try {
               await navigator.clipboard.writeText(code);
-              const original = copyBtn.textContent;
-              copyBtn.textContent = 'Copied';
-              setTimeout(() => {
+              var original = copyBtn.textContent;
+              copyBtn.textContent = getActiveLang() === 'pt' ? 'Copiado' : 'Copied';
+              setTimeout(function () {
                 copyBtn.textContent = original;
               }, 1800);
             } catch {
@@ -88,9 +271,74 @@ const isActive = (href: string) => {
     <div class="mx-auto flex min-h-screen max-w-5xl flex-col px-5 sm:px-8">
       <!-- Masthead -->
       <header class="pt-7 pb-4">
-        <div class="flex flex-wrap items-center justify-between gap-2 pb-2 font-mono text-[11px] uppercase tracking-[0.12em] text-tinta-suave">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 font-mono text-[11px] uppercase tracking-[0.1em] text-tinta-suave">
           <span>{site.editionNote}</span>
-          <span>lgrando.com.br</span>
+
+          <div class="no-print flex flex-wrap items-center gap-2">
+            <!-- Theme switcher: Preprint / Escuro -->
+            <div
+              role="group"
+              aria-label="Visual theme"
+              data-i18n-aria="controls.themeGroup"
+              class="inline-flex border border-linha"
+            >
+              <button
+                type="button"
+                data-theme-btn="preprint"
+                aria-pressed="true"
+                data-i18n="controls.themePreprint"
+                class="cursor-pointer rounded-none border-r border-linha bg-tinta px-2 py-0.5 text-[10px] uppercase tracking-[0.08em] text-papel transition-colors"
+              >
+                Preprint
+              </button>
+              <button
+                type="button"
+                data-theme-btn="dark"
+                aria-pressed="false"
+                data-i18n="controls.themeDark"
+                class="cursor-pointer rounded-none bg-papel-ficha px-2 py-0.5 text-[10px] uppercase tracking-[0.08em] text-tinta-suave transition-colors hover:text-tinta"
+              >
+                Dark
+              </button>
+            </div>
+
+            <!-- Language switcher: PT / EN -->
+            <div
+              role="group"
+              aria-label="Interface language"
+              data-i18n-aria="controls.langGroup"
+              class="inline-flex border border-linha"
+            >
+              <button
+                type="button"
+                data-lang-btn="pt"
+                aria-pressed={defaultLang === 'pt' ? 'true' : 'false'}
+                data-i18n="controls.langPt"
+                class:list={[
+                  'cursor-pointer rounded-none border-r border-linha px-2 py-0.5 text-[10px] uppercase tracking-[0.08em] transition-colors',
+                  defaultLang === 'pt'
+                    ? 'bg-tinta text-papel'
+                    : 'bg-papel-ficha text-tinta-suave hover:text-tinta',
+                ]}
+              >
+                PT
+              </button>
+              <button
+                type="button"
+                data-lang-btn="en"
+                aria-pressed={defaultLang === 'en' ? 'true' : 'false'}
+                data-i18n="controls.langEn"
+                class:list={[
+                  'cursor-pointer rounded-none px-2 py-0.5 text-[10px] uppercase tracking-[0.08em] transition-colors',
+                  defaultLang === 'en'
+                    ? 'bg-tinta text-papel'
+                    : 'bg-papel-ficha text-tinta-suave hover:text-tinta',
+                ]}
+              >
+                EN
+              </button>
+            </div>
+          </div>
         </div>
 
         <div class="border-y-2 border-double border-linha py-5 text-center">
@@ -100,7 +348,10 @@ const isActive = (href: string) => {
           >
             {site.name}
           </a>
-          <p class="mt-1.5 font-mono text-[11px] uppercase tracking-[0.14em] text-tinta-suave">
+          <p
+            data-i18n="masthead.tagline"
+            class="mt-1.5 font-mono text-[11px] uppercase tracking-[0.14em] text-tinta-suave"
+          >
             {site.mastheadTagline}
           </p>
         </div>
@@ -114,6 +365,7 @@ const isActive = (href: string) => {
                   <a
                     href={item.href}
                     aria-current={active ? 'page' : undefined}
+                    data-i18n={navI18nKeys[item.href]}
                     class:list={[
                       'inline-block pb-0.5 no-underline transition-colors',
                       active
@@ -139,14 +391,14 @@ const isActive = (href: string) => {
       <footer class="mt-8 border-t-2 border-double border-linha py-6 font-mono text-xs text-tinta-suave">
         <div class="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
           <p>
-            © {new Date().getFullYear()} {site.name} · Academic Folio
+            © {new Date().getFullYear()} {site.name} · <span data-i18n="masthead.folio">Academic Folio</span>
           </p>
           <p class="flex flex-wrap items-center gap-x-4 gap-y-1">
             <a href={`mailto:${site.email}`} class="underline">{site.email}</a>
             <span aria-hidden="true">·</span>
-            <a href="/cv/" class="underline">CV</a>
+            <a href="/cv/" data-i18n="masthead.footerCv" class="underline">CV</a>
             <span aria-hidden="true">·</span>
-            <a href="/publications/" class="underline">Publications</a>
+            <a href="/publications/" data-i18n="masthead.footerPublications" class="underline">Publications</a>
           </p>
         </div>
       </footer>
