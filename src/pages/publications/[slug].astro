@@ -1,6 +1,7 @@
 ---
 import { getCollection } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import { site } from '../../data/site';
 
 export async function getStaticPaths() {
   const publications = await getCollection('publications');
@@ -44,13 +45,40 @@ const formattedDate = date.toLocaleDateString('en-US', {
   day: 'numeric',
   timeZone: 'UTC',
 });
+const dateIso = date.toISOString().slice(0, 10);
+const pubPath = `/publications/${slug}/`;
+const pubUrl = `${site.url}${pubPath}`;
+const pubDescription = abstract
+  ? abstract.slice(0, 160)
+  : summary
+    ? summary.slice(0, 160)
+    : `${title} — ${venue}`;
+
+const pubJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'ScholarlyArticle',
+  '@id': pubUrl,
+  url: pubUrl,
+  mainEntityOfPage: { '@type': 'WebPage', '@id': pubUrl },
+  headline: title,
+  description: pubDescription,
+  datePublished: dateIso,
+  author: authors.map((name) => ({ '@type': 'Person', name })),
+  isPartOf: { '@type': 'PublicationVolume', name: venue },
+  ...(doi ? { sameAs: doi.startsWith('http') ? doi : `https://doi.org/${doi}` } : {}),
+  ...(tags.length > 0 ? { keywords: tags } : {}),
+};
+
 const isMe = (name: string) => name.toLowerCase().includes('leonardo grando');
 ---
 
 <BaseLayout
   title={title}
-  description={abstract ? abstract.slice(0, 160) : summary ? summary.slice(0, 160) : `${title} — ${venue}`}
-  currentPath={`/publications/${slug}/`}
+  description={pubDescription}
+  currentPath={pubPath}
+  ogType="article"
+  publishedTime={dateIso}
+  jsonLd={pubJsonLd}
 >
   <p class="font-mono text-xs">
     <a href="/publications/" class="underline">← Back to Publications</a>

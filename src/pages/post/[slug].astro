@@ -1,6 +1,7 @@
 ---
 import { getCollection, render } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import { site } from '../../data/site';
 
 export async function getStaticPaths() {
   const posts = await getCollection('posts');
@@ -18,13 +19,49 @@ const langTag = lang === 'pt-BR' ? '[PT]' : '[EN]';
 const kindLabel = kind === 'technical-note' ? 'Technical Note' : 'Class Archive';
 const dateStr = date.toISOString().slice(0, 10);
 const lastmodStr = lastmod ? lastmod.toISOString().slice(0, 10) : null;
+const postPath = `/post/${slug}/`;
+const postUrl = `${site.url}${postPath}`;
+const postDescription = summary || subtitle || title;
+
+const postJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': ['BlogPosting', 'Article'],
+  '@id': postUrl,
+  url: postUrl,
+  mainEntityOfPage: {
+    '@type': 'WebPage',
+    '@id': postUrl,
+  },
+  headline: title,
+  description: postDescription,
+  inLanguage: lang,
+  datePublished: dateStr,
+  dateModified: lastmodStr || dateStr,
+  image: `${site.url}/images/og-default.png`,
+  author: {
+    '@type': 'Person',
+    name: site.name,
+    url: `${site.url}/`,
+    sameAs: 'https://orcid.org/0000-0002-0448-209X',
+  },
+  publisher: {
+    '@type': 'Person',
+    name: site.name,
+    url: `${site.url}/`,
+  },
+  ...(tags.length > 0 ? { keywords: tags } : {}),
+};
 ---
 
 <BaseLayout
   title={title}
-  description={summary || subtitle || title}
+  description={postDescription}
   lang="en"
-  currentPath={`/post/${slug}/`}
+  currentPath={postPath}
+  ogType="article"
+  publishedTime={dateStr}
+  modifiedTime={lastmodStr || dateStr}
+  jsonLd={postJsonLd}
 >
   <p class="font-mono text-xs">
     <a href="/post/" class="underline">← Back to Notes &amp; Tutorials</a>

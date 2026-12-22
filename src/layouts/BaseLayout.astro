@@ -15,12 +15,48 @@ interface Props {
   description?: string;
   lang?: 'en' | 'pt-BR';
   currentPath?: string;
-  ogType?: string;
+  ogType?: 'website' | 'article' | 'profile';
   ogImage?: string;
   ogImageAlt?: string;
+  publishedTime?: string;
+  modifiedTime?: string;
+  noindex?: boolean;
   alternateLinks?: AlternateLink[];
   jsonLd?: Record<string, unknown>;
 }
+
+const DEFAULT_OG_IMAGE = '/images/og-default.png';
+const DEFAULT_OG_IMAGE_ALT = `${site.displayTitle} — ${site.mastheadTagline}`;
+
+const sanitizeMetaText = (value: string, fallback: string): string => {
+  const cleaned = String(value || '')
+    .replace(/https?:\/\/\S+/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return cleaned || fallback;
+};
+
+const normalizeInternalPath = (rawPath: string, fallbackPath: string): string => {
+  const candidate = String(rawPath || '').trim();
+  const base =
+    !candidate || /^https?:\/\//i.test(candidate) || candidate.startsWith('//')
+      ? String(fallbackPath || '/').trim()
+      : candidate;
+  const withSlash = base.startsWith('/') ? base : `/${base}`;
+  if (withSlash === '/' || /\.[a-z0-9]+$/i.test(withSlash)) {
+    return withSlash;
+  }
+  return withSlash.endsWith('/') ? withSlash : `${withSlash}/`;
+};
+
+const resolveSameOriginImage = (rawImg?: string): string => {
+  const candidate = String(rawImg || '').trim();
+  const localPath =
+    candidate && candidate.startsWith('/') && !candidate.startsWith('//')
+      ? candidate
+      : DEFAULT_OG_IMAGE;
+  return new URL(localPath, site.url).toString();
+};
 
 const {
   title = site.displayTitle,
@@ -30,14 +66,25 @@ const {
   ogType = 'website',
   ogImage,
   ogImageAlt,
+  publishedTime,
+  modifiedTime,
+  noindex = false,
   alternateLinks = [],
   jsonLd,
 } = Astro.props;
 
 const defaultLang = lang === 'pt-BR' ? 'pt' : 'en';
-const canonicalUrl = new URL(currentPath, site.url).toString();
+const safePath = normalizeInternalPath(currentPath, Astro.url.pathname);
+const canonicalUrl = new URL(safePath, site.url).toString();
+if (!canonicalUrl.startsWith(site.url)) {
+  throw new Error(`Invalid canonical URL resolved outside site origin: ${canonicalUrl}`);
+}
+
 const fullTitle = title === site.displayTitle ? title : `${title} — ${site.name}`;
-const ogImageUrl = ogImage ? new URL(ogImage, site.url).toString() : undefined;
+const cleanDescription = sanitizeMetaText(description, site.defaultDescription);
+const ogImageUrl = resolveSameOriginImage(ogImage);
+const resolvedOgImageAlt = sanitizeMetaText(ogImageAlt || fullTitle, DEFAULT_OG_IMAGE_ALT);
+const ogImageType = ogImageUrl.endsWith('.jpg') || ogImageUrl.endsWith('.jpeg') ? 'image/jpeg' : 'image/png';
 const serializedJsonLd = jsonLd ? JSON.stringify(jsonLd).replace(/</g, '\\u003c') : '';
 
 const isActive = (href: string) => {
@@ -81,26 +128,29 @@ const serializedGlobalI18n = JSON.stringify(globalI18n).replace(/</g, '\\u003c')
         }
       })();
     </script>
-    <meta name="description" content={description} />
+    <meta name="description" content={cleanDescription} />
+    {noindex && <meta name="robots" content="noindex" />}
     <link rel="canonical" href={canonicalUrl} />
     <meta property="og:site_name" content={site.name} />
     <meta property="og:type" content={ogType} />
     <meta property="og:url" content={canonicalUrl} />
     <meta property="og:title" content={fullTitle} />
-    <meta property="og:description" content={description} />
-    {ogImageUrl && (
-      <>
-        <meta property="og:image" content={ogImageUrl} />
-        <meta property="og:image:type" content="image/png" />
-        <meta property="og:image:width" content="1200" />
-        <meta property="og:image:height" content="630" />
-        {ogImageAlt && <meta property="og:image:alt" content={ogImageAlt} />}
-        <meta name="twitter:card" content="summary_large_image" />
-        <meta name="twitter:title" content={fullTitle} />
-        <meta name="twitter:description" content={description} />
-        <meta name="twitter:image" content={ogImageUrl} />
-      </>
+    <meta property="og:description" content={cleanDescription} />
+    <meta property="og:image" content={ogImageUrl} />
+    <meta property="og:image:type" content={ogImageType} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={resolvedOgImageAlt} />
+    {ogType === 'article' && publishedTime && (
+      <meta property="article:published_time" content={publishedTime} />
     )}
+    {ogType === 'article' && modifiedTime && (
+      <meta property="article:modified_time" content={modifiedTime} />
+    )}
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={fullTitle} />
+    <meta name="twitter:description" content={cleanDescription} />
+    <meta name="twitter:image" content={ogImageUrl} />
     <link
       rel="alternate"
       type="application/rss+xml"

@@ -21,9 +21,56 @@ const allPosts = (await getCollection('posts')).sort(
   (a, b) => b.data.date.getTime() - a.data.date.getTime(),
 );
 const recentPosts = allPosts.slice(0, 5);
+
+const homeJsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'WebSite',
+      '@id': `${site.url}/#website`,
+      url: `${site.url}/`,
+      name: site.displayTitle,
+      description: site.defaultDescription,
+      inLanguage: ['en-US', 'pt-BR'],
+      publisher: { '@id': `${site.url}/#person` },
+    },
+    {
+      '@type': 'ProfilePage',
+      '@id': `${site.url}/#profile`,
+      url: `${site.url}/`,
+      name: site.displayTitle,
+      description: site.defaultDescription,
+      isPartOf: { '@id': `${site.url}/#website` },
+      mainEntity: { '@id': `${site.url}/#person` },
+    },
+    {
+      '@type': 'Person',
+      '@id': `${site.url}/#person`,
+      name: site.name,
+      honorificSuffix: 'Ph.D.',
+      url: `${site.url}/`,
+      image: `${site.url}${site.avatar}`,
+      email: `mailto:${site.email}`,
+      jobTitle: 'Professor of Computer Engineering & Collaborating Researcher',
+      affiliation: [
+        { '@type': 'Organization', name: 'UNISAL — Centro Universitário Salesiano de São Paulo' },
+        { '@type': 'Organization', name: 'SEDUC-SP — E.E. Dr. Alfredo Cardoso' },
+        { '@type': 'Organization', name: 'School of Technology (FT-UNICAMP)' },
+      ],
+      knowsAbout: site.researchInterests,
+      sameAs: site.links.filter((l) => l.external).map((l) => l.url),
+    },
+  ],
+};
 ---
 
-<BaseLayout title={site.displayTitle} description={site.defaultDescription} currentPath="/">
+<BaseLayout
+  title={site.displayTitle}
+  description={site.defaultDescription}
+  currentPath="/"
+  ogType="profile"
+  jsonLd={homeJsonLd}
+>
   <div class="grid gap-10 lg:grid-cols-[minmax(0,1fr)_285px]">
     <!-- Main editorial column -->
     <div class="space-y-10 lg:border-r lg:border-linha lg:pr-9">
