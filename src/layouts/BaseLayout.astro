@@ -4,11 +4,22 @@ import 'katex/dist/katex.min.css';
 import { site } from '../data/site';
 import { globalI18n } from '../i18n';
 
+interface AlternateLink {
+  type: string;
+  title: string;
+  href: string;
+}
+
 interface Props {
   title?: string;
   description?: string;
   lang?: 'en' | 'pt-BR';
   currentPath?: string;
+  ogType?: string;
+  ogImage?: string;
+  ogImageAlt?: string;
+  alternateLinks?: AlternateLink[];
+  jsonLd?: Record<string, unknown>;
 }
 
 const {
@@ -16,11 +27,18 @@ const {
   description = site.defaultDescription,
   lang = 'en',
   currentPath = Astro.url.pathname,
+  ogType = 'website',
+  ogImage,
+  ogImageAlt,
+  alternateLinks = [],
+  jsonLd,
 } = Astro.props;
 
 const defaultLang = lang === 'pt-BR' ? 'pt' : 'en';
 const canonicalUrl = new URL(currentPath, site.url).toString();
 const fullTitle = title === site.displayTitle ? title : `${title} — ${site.name}`;
+const ogImageUrl = ogImage ? new URL(ogImage, site.url).toString() : undefined;
+const serializedJsonLd = jsonLd ? JSON.stringify(jsonLd).replace(/</g, '\\u003c') : '';
 
 const isActive = (href: string) => {
   if (href === '/') return currentPath === '/';
@@ -65,6 +83,34 @@ const serializedGlobalI18n = JSON.stringify(globalI18n).replace(/</g, '\\u003c')
     </script>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonicalUrl} />
+    <meta property="og:site_name" content={site.name} />
+    <meta property="og:type" content={ogType} />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    {ogImageUrl && (
+      <>
+        <meta property="og:image" content={ogImageUrl} />
+        <meta property="og:image:type" content="image/png" />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        {ogImageAlt && <meta property="og:image:alt" content={ogImageAlt} />}
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:title" content={fullTitle} />
+        <meta name="twitter:description" content={description} />
+        <meta name="twitter:image" content={ogImageUrl} />
+      </>
+    )}
+    <link
+      rel="alternate"
+      type="application/rss+xml"
+      title={`${site.name} — RSS`}
+      href={`${site.url}/rss.xml`}
+    />
+    {alternateLinks.map((alt) => (
+      <link rel="alternate" type={alt.type} title={alt.title} href={alt.href} />
+    ))}
+    {serializedJsonLd && <script type="application/ld+json" set:html={serializedJsonLd} />}
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />

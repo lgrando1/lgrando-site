@@ -363,6 +363,75 @@ const roadmapsI18n = {
   en: enI18n.roadmaps,
 };
 
+const uniqueResourceCount = new Set(
+  okItems.map((item) => {
+    const raw = (item.canonicalUrl || item.links[0] || '').trim().toLowerCase();
+    return raw
+      ? raw.replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/+$/, '')
+      : `id:${item.id}`;
+  }),
+).size;
+
+const roadmapsCsvUrl = 'https://lgrando.com.br/roadmaps/roadmaps-simulacao.csv';
+const roadmapsCanonicalUrl = 'https://lgrando.com.br/roadmaps/';
+
+const roadmapsJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': ['CollectionPage', 'Dataset'],
+  '@id': roadmapsCanonicalUrl,
+  url: roadmapsCanonicalUrl,
+  name: ptI18n.roadmaps.title,
+  alternateName: enI18n.roadmaps.title,
+  description:
+    'Links verificados do canal @simulacao (2023–2026) em trilhas temáticas. Site estático, aberto e sem lock-in. / Verified links from the @simulacao channel (2023–2026) in topic tracks. Static, open, no lock-in.',
+  inLanguage: ['pt-BR', 'en-US'],
+  isAccessibleForFree: true,
+  dateModified: (roadmapData as { verifiedAt?: string }).verifiedAt || '2026-12-22',
+  author: {
+    '@type': 'Person',
+    name: 'Leonardo Grando',
+    url: 'https://lgrando.com.br/',
+    sameAs: [
+      'https://orcid.org/0000-0002-0448-209X',
+      'https://github.com/lgrando1',
+      'https://t.me/s/simulacao',
+    ],
+  },
+  creator: {
+    '@type': 'Person',
+    name: 'Leonardo Grando',
+    url: 'https://lgrando.com.br/',
+  },
+  keywords: [
+    'Roadmaps',
+    'AI',
+    'LLMs',
+    'Machine Learning',
+    'Agent-Based Simulation',
+    'Data Science',
+    'Linux',
+    'Open Source',
+    '@simulacao',
+  ],
+  distribution: [
+    {
+      '@type': 'DataDownload',
+      name: 'Roadmaps e Curadoria (CSV)',
+      encodingFormat: 'text/csv',
+      contentUrl: roadmapsCsvUrl,
+    },
+  ],
+  mainEntity: {
+    '@type': 'ItemList',
+    numberOfItems: uniqueResourceCount,
+    itemListElement: tracks.map((tr, idx) => ({
+      '@type': 'ListItem',
+      position: idx + 1,
+      name: tr.name,
+    })),
+  },
+};
+
 const serializedItems = JSON.stringify(allItems).replace(/</g, '\\u003c');
 const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
 const serializedRoadmapsI18n = JSON.stringify(roadmapsI18n).replace(/</g, '\\u003c');
@@ -373,6 +442,16 @@ const serializedRoadmapsI18n = JSON.stringify(roadmapsI18n).replace(/</g, '\\u00
   description="Links verificados do canal @simulacao (2023–2026) em trilhas temáticas. Site estático, aberto e sem lock-in."
   lang="pt-BR"
   currentPath="/roadmaps/"
+  ogImage="/images/og-roadmaps.png"
+  ogImageAlt="Roadmaps e Curadoria — Leonardo Grando: links verificados do canal @simulacao em 7 trilhas temáticas"
+  alternateLinks={[
+    {
+      type: 'text/csv',
+      title: 'Roadmaps e Curadoria (CSV)',
+      href: roadmapsCsvUrl,
+    },
+  ]}
+  jsonLd={roadmapsJsonLd}
 >
   <div
     id="roadmaps-app"
