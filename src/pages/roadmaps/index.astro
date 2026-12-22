@@ -17,6 +17,8 @@ interface RawItem {
   verifiedTitle?: string;
   summary: string;
   canonical_url?: string;
+  domain?: string;
+  resourceType?: ResourceType;
   mentions?: number;
   state?: 'ok' | 'review';
   essential?: boolean;
@@ -92,6 +94,93 @@ const extractDomain = (value: string): string => {
   }
 };
 
+const cleanGithubTitle = (value: string): string =>
+  String(value || '')
+    .replace(/^GitHub\s*-\s*/i, '')
+    .replace(/\s*·\s*GitHub$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+const VALID_RESOURCE_TYPES = new Set<ResourceType>([
+  'Livro',
+  'Curso',
+  'Repositório',
+  'Artigo',
+  'Ferramenta',
+  'Referência',
+]);
+
+const matchesDomain = (host: string, target: string | Set<string>): boolean => {
+  if (!host) return false;
+  if (typeof target === 'string') return host === target || host.endsWith(`.${target}`);
+  if (target.has(host)) return true;
+  for (const dom of target) {
+    if (host.endsWith(`.${dom}`)) return true;
+  }
+  return false;
+};
+
+const ACADEMIC_ARTICLE_DOMAINS = new Set([
+  'ieeexplore.ieee.org',
+  'sciencedirect.com',
+  'springer.com',
+  'link.springer.com',
+  'mdpi.com',
+  'scielo.br',
+  'scielo.org',
+  'inria.hal.science',
+  'plos.org',
+  'dl.acm.org',
+  'acm.org',
+  'pnas.org',
+  'science.org',
+  'frontiersin.org',
+  'openreview.net',
+  'proceedings.mlr.press',
+  'semanticscholar.org',
+  'researchgate.net',
+]);
+
+const BOOK_PLATFORM_DOMAINS = new Set([
+  'inventwithpython.com',
+  'books-sol.sbc.org.br',
+  'gutenberg.org',
+  'openstax.org',
+]);
+
+const COURSE_PLATFORM_DOMAINS = new Set([
+  'coursera.org',
+  'edx.org',
+  'ocw.mit.edu',
+  'cs50.harvard.edu',
+  'deeplearning.ai',
+  'complexityexplorer.org',
+  'freecodecamp.org',
+  'classcentral.com',
+  'online.stanford.edu',
+  'udemy.com',
+  'khanacademy.org',
+]);
+
+const TOOL_PLATFORM_DOMAINS = new Set([
+  'huggingface.co',
+  'kaggle.com',
+  'colab.research.google.com',
+  'ollama.com',
+  'streamlit.io',
+  'roadmap.sh',
+  'comses.net',
+]);
+
+const NEWS_ESSAY_DOMAINS = new Set([
+  'revistapesquisa.fapesp.br',
+  'agencia.fapesp.br',
+  'pesquisaparainovacao.fapesp.br',
+  'bv.fapesp.br',
+  'fapesp.br',
+  'exame.com',
+]);
+
 const TOOL_HINT_RE =
   /\b(ferramenta|ferramentas|tool|tools|app|apps|software|plataforma|cli|ide|editor|biblioteca|library|framework|simulador|simulator|netlogo|ollama|docker|streamlit|jupyter|colab|huggingface|kaggle|extension|plugin|gerador|dashboard|api|mcp|agent|agente)\b|#ferramenta|#tools?|#software|#opensource|#app|#python|#linux|#docker/;
 
@@ -99,50 +188,71 @@ const inferResourceType = (
   title: string,
   verifiedTitle: string,
   tags: string[],
-  links: string[],
+  primaryUrl: string,
   domain: string,
 ): ResourceType => {
-  const blob = stripAccents(`${title} ${verifiedTitle} ${tags.join(' ')}`);
-  const linksLower = links.join(' ').toLowerCase();
+  const titleBlob = stripAccents(`${title} ${verifiedTitle}`);
+  const tagsBlob = stripAccents(tags.join(' '));
+  const fullBlob = `${titleBlob} ${tagsBlob}`.trim();
+  const urlLower = primaryUrl.toLowerCase();
+  const host = domain.toLowerCase();
 
-  if (/(?:^|\b|#)(?:livro|livros|book|books|ebook|e-book)\b/.test(blob)) {
-    return 'Livro';
-  }
-  if (/(?:^|\b|#)(?:curso|cursos|course|courses|tutorial|tutoriais|bootcamp|mooc)\b/.test(blob)) {
-    return 'Curso';
-  }
+  const isExplicitBook =
+    /(?:^|\b|#)(?:livro|livros|ebook|e-book|textbook)\b/.test(fullBlob) ||
+    /(?:^|\s)#books?\b/.test(tagsBlob) ||
+    /(?:^|[\s:(\[-])book\b/.test(titleBlob);
+  const isExplicitCourse = /(?:^|\b|#)(?:curso|cursos|course|courses|bootcamp|mooc)\b/.test(fullBlob);
+  const isGeneralCourse = isExplicitCourse || /(?:^|\b|#)(?:tutorial|tutoriais)\b/.test(fullBlob);
+
+  // 1. Domain/URL priority rules first
   if (
-    domain === 'github.com' ||
-    domain === 'gitlab.com' ||
-    domain === 'codeberg.org' ||
-    linksLower.includes('github.com')
+    matchesDomain(host, 'arxiv.org') ||
+    host === 'doi.org' ||
+    urlLower.includes('doi.org/') ||
+    urlLower.includes('/doi/')
   ) {
-    return 'Repositório';
-  }
-  if (
-    linksLower.includes('arxiv.org') ||
-    linksLower.includes('doi.org') ||
-    linksLower.includes('ieeexplore.ieee.org') ||
-    linksLower.includes('nature.com') ||
-    linksLower.includes('sciencedirect.com') ||
-    linksLower.includes('springer.com') ||
-    linksLower.includes('inria.hal.science') ||
-    linksLower.includes('scielo.') ||
-    /#artigos?\b|\bpaper\b|\bpreprint\b/.test(blob)
-  ) {
+    if (isExplicitBook) return 'Livro';
+    if (isExplicitCourse) return 'Curso';
     return 'Artigo';
   }
-  if (
-    TOOL_HINT_RE.test(blob) ||
-    domain === 'huggingface.co' ||
-    domain === 'kaggle.com' ||
-    domain === 'colab.research.google.com' ||
-    domain === 'ollama.com' ||
-    domain === 'streamlit.io' ||
-    domain === 'roadmap.sh'
-  ) {
+  if (host === 'github.com' || host === 'gitlab.com' || host === 'codeberg.org') {
+    if (isExplicitBook) return 'Livro';
+    if (isExplicitCourse) return 'Curso';
+    return 'Repositório';
+  }
+  if (matchesDomain(host, 'nature.com')) {
+    if (isExplicitBook) return 'Livro';
+    if (isExplicitCourse) return 'Curso';
+    return 'Artigo';
+  }
+  if (urlLower.includes('anthropic.com/news') || matchesDomain(host, NEWS_ESSAY_DOMAINS)) {
+    if (isExplicitBook) return 'Livro';
+    if (isExplicitCourse) return 'Curso';
+    return 'Referência';
+  }
+  if (matchesDomain(host, 'gov.br')) {
+    if (isExplicitCourse) return 'Curso';
+    if (isExplicitBook) return 'Livro';
+    return 'Referência';
+  }
+  if (matchesDomain(host, ACADEMIC_ARTICLE_DOMAINS)) {
+    if (isExplicitBook) return 'Livro';
+    if (isExplicitCourse) return 'Curso';
+    return 'Artigo';
+  }
+  if (matchesDomain(host, BOOK_PLATFORM_DOMAINS)) return 'Livro';
+  if (matchesDomain(host, COURSE_PLATFORM_DOMAINS)) return isExplicitBook ? 'Livro' : 'Curso';
+  if (matchesDomain(host, TOOL_PLATFORM_DOMAINS)) {
+    if (isExplicitBook) return 'Livro';
+    if (isExplicitCourse) return 'Curso';
     return 'Ferramenta';
   }
+
+  // 2. Text/tag heuristics fallback
+  if (isExplicitBook) return 'Livro';
+  if (isGeneralCourse) return 'Curso';
+  if (/#artigos?\b|\bpaper\b|\bpreprint\b|\bartigo\b/.test(fullBlob)) return 'Artigo';
+  if (TOOL_HINT_RE.test(fullBlob)) return 'Ferramenta';
   return 'Referência';
 };
 
@@ -169,7 +279,9 @@ const allItems: NormalizedItem[] = rawTracks
   .flatMap((track, trackIndex) =>
     track.items.map((item) => {
       const state: 'ok' | 'review' = item.state === 'review' ? 'review' : 'ok';
-      const cleanVerifiedLinks = (item.verifiedLinks ?? []).filter((vl) => isValidUrl(vl.url));
+      const cleanVerifiedLinks = (item.verifiedLinks ?? [])
+        .filter((vl) => isValidUrl(vl.url))
+        .map((vl) => ({ ...vl, title: cleanGithubTitle(vl.title || '') }));
       const cleanLinks =
         cleanVerifiedLinks.length > 0
           ? cleanVerifiedLinks.map((vl) => vl.url.trim())
@@ -182,12 +294,16 @@ const allItems: NormalizedItem[] = rawTracks
         .filter((tg) => stripAccents(tg) !== '#simulacao')
         .slice(0, 3);
 
-      const cleanTitle = String(item.title ?? '').replace(/\s+/g, ' ').trim();
-      const cleanVerifiedTitle = String(item.verifiedTitle ?? '').replace(/\s+/g, ' ').trim();
+      const cleanTitle = cleanGithubTitle(item.title ?? '');
+      const cleanVerifiedTitle = cleanGithubTitle(item.verifiedTitle ?? '');
       const cleanSummary = String(item.summary ?? '').replace(/\s+/g, ' ').trim();
       const dateStr = String(item.date ?? '').trim();
       const primaryUrl = cleanLinks[0] || String(item.canonical_url ?? '').trim();
-      const domain = extractDomain(primaryUrl);
+      const domain = item.domain ? String(item.domain).trim().replace(/^www\./, '') : extractDomain(primaryUrl);
+      const resourceType: ResourceType =
+        item.resourceType && VALID_RESOURCE_TYPES.has(item.resourceType)
+          ? item.resourceType
+          : inferResourceType(cleanTitle, cleanVerifiedTitle, cleanTags, primaryUrl, domain);
 
       return {
         id: item.id,
@@ -209,13 +325,7 @@ const allItems: NormalizedItem[] = rawTracks
         trackIndex,
         trackName: track.name,
         trackShort: TRACK_SHORT_NAMES[track.name] || track.name,
-        resourceType: inferResourceType(
-          cleanTitle,
-          cleanVerifiedTitle,
-          cleanTags,
-          cleanLinks,
-          domain,
-        ),
+        resourceType,
       };
     }),
   )
@@ -473,19 +583,34 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
         </div>
       </div>
 
-      <!-- Status & Reset row -->
+      <!-- Status, Sheet options & Reset row -->
       <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
         <p id="roadmap-status" class="font-mono text-xs text-tinta-suave" aria-live="polite">
           Exibindo {initialItems.length} de {totalOkCount} itens verificados
         </p>
-        <button
-          id="roadmap-reset"
-          type="button"
-          hidden
-          class="cursor-pointer rounded-none border border-linha bg-papel-ficha px-2.5 py-1 font-mono text-[11px] uppercase tracking-[0.06em] text-tinta hover:border-caneta hover:text-caneta"
-        >
-          Limpar filtros
-        </button>
+        <div class="flex flex-wrap items-center gap-3">
+          <label
+            id="roadmap-tag-fallback-wrap"
+            hidden
+            title="Preenche linhas sem tags na planilha e no CSV usando Tipo e Domínio"
+            class="inline-flex cursor-pointer items-center gap-1.5 font-mono text-[11px] text-tinta-suave select-none hover:text-tinta"
+          >
+            <input
+              id="roadmap-tag-fallback"
+              type="checkbox"
+              class="h-3.5 w-3.5 accent-tinta"
+            />
+            <span>Fallback de tags vazias</span>
+          </label>
+          <button
+            id="roadmap-reset"
+            type="button"
+            hidden
+            class="cursor-pointer rounded-none border border-linha bg-papel-ficha px-2.5 py-1 font-mono text-[11px] uppercase tracking-[0.06em] text-tinta hover:border-caneta hover:text-caneta"
+          >
+            Limpar filtros
+          </button>
+        </div>
       </div>
     </section>
 
@@ -772,6 +897,8 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
       const trackSelect = document.getElementById('roadmap-track-select');
       const essentialsBtn = document.getElementById('roadmap-essentials-btn');
       const reviewToggle = document.getElementById('roadmap-review-toggle');
+      const tagFallbackWrap = document.getElementById('roadmap-tag-fallback-wrap');
+      const tagFallbackToggle = document.getElementById('roadmap-tag-fallback');
       const exportCsvBtn = document.getElementById('roadmap-export-csv');
 
       const statusEl = document.getElementById('roadmap-status');
@@ -812,6 +939,7 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
       let activeYear = 'all';
       let onlyEssentials = false;
       let includeReview = false;
+      let useTagFallback = false;
       let viewMode = 'list';
       let query = '';
       let sortBy = 'date'; // 'date' | 'resource' | 'domain' | 'mentions'
@@ -1063,6 +1191,17 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
         return card;
       }
 
+      function getFallbackTags(item) {
+        const out = [];
+        if (item.resourceType) {
+          out.push(`#${normalize(item.resourceType).replace(/[^a-z0-9]+/g, '')}`);
+        }
+        if (item.domain) {
+          out.push(item.domain);
+        }
+        return out;
+      }
+
       function createSheetTable(slice) {
         const scroller = document.createElement('div');
         scroller.className = 'overflow-x-auto border border-linha bg-papel';
@@ -1167,10 +1306,26 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
           tdTrack.textContent = item.trackShort;
           tr.appendChild(tdTrack);
 
-          // 4. Tags (up to 3, excluding #simulacao)
+          // 4. Tags (up to 3, excluding #simulacao; optional fallback from Tipo/Domínio)
           const tdTags = document.createElement('td');
-          tdTags.className = 'border-r border-linha px-3 py-2 align-top font-mono text-[11px] text-tinta-suave';
-          tdTags.textContent = (item.displayTags || []).slice(0, 3).join(', ') || '—';
+          tdTags.className = 'border-r border-linha px-3 py-2 align-top font-mono text-[11px] text-tinta-suave break-words';
+          const realTags = (item.displayTags || []).slice(0, 3);
+          if (realTags.length > 0) {
+            tdTags.textContent = realTags.join(', ');
+          } else if (useTagFallback) {
+            const fallback = getFallbackTags(item);
+            if (fallback.length > 0) {
+              const fbSpan = document.createElement('span');
+              fbSpan.className = 'italic opacity-75';
+              fbSpan.title = 'Fallback derivado de Tipo e Domínio';
+              fbSpan.textContent = fallback.join(', ');
+              tdTags.appendChild(fbSpan);
+            } else {
+              tdTags.textContent = '—';
+            }
+          } else {
+            tdTags.textContent = '—';
+          }
           tr.appendChild(tdTags);
 
           // 5. Domínio (host without www.)
@@ -1289,6 +1444,9 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
 
         if (resetBtn) {
           resetBtn.hidden = !hasFilters;
+        }
+        if (tagFallbackWrap) {
+          tagFallbackWrap.hidden = viewMode !== 'sheet';
         }
 
         const parts = [];
@@ -1446,12 +1604,19 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
 
         for (const { item } of filteredEntries) {
           const rawUrl = item.links[0] || item.canonicalUrl || '';
+          const realTags = (item.displayTags || []).slice(0, 3);
+          const csvTags =
+            realTags.length > 0
+              ? realTags.join('; ')
+              : useTagFallback
+                ? getFallbackTags(item).join('; ')
+                : '';
           const row = [
             item.resourceTitle,
             rawUrl ? toHref(rawUrl) : '',
             item.resourceType,
             item.trackName,
-            (item.displayTags || []).slice(0, 3).join('; '),
+            csvTags,
             item.domain || '',
             item.mentions,
             item.date,
@@ -1632,6 +1797,13 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
         reviewToggle.addEventListener('change', () => {
           includeReview = Boolean(reviewToggle.checked);
           computeAndRender(true);
+        });
+      }
+
+      if (tagFallbackToggle) {
+        tagFallbackToggle.addEventListener('change', () => {
+          useTagFallback = Boolean(tagFallbackToggle.checked);
+          renderResults();
         });
       }
 

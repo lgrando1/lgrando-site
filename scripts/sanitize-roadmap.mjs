@@ -105,6 +105,185 @@ function decodeHtmlEntities(input) {
   return text.replace(/\s+/g, ' ').trim();
 }
 
+function cleanGithubTitle(input) {
+  if (!input || typeof input !== 'string') return '';
+  let text = decodeHtmlEntities(input);
+  text = text.replace(/^GitHub\s*-\s*/i, '');
+  text = text.replace(/\s*·\s*GitHub$/i, '');
+  return text.replace(/\s+/g, ' ').trim();
+}
+
+function stripAccents(value) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
+const ACADEMIC_ARTICLE_DOMAINS = new Set([
+  'ieeexplore.ieee.org',
+  'sciencedirect.com',
+  'springer.com',
+  'link.springer.com',
+  'mdpi.com',
+  'scielo.br',
+  'scielo.org',
+  'inria.hal.science',
+  'plos.org',
+  'dl.acm.org',
+  'acm.org',
+  'pnas.org',
+  'science.org',
+  'frontiersin.org',
+  'openreview.net',
+  'proceedings.mlr.press',
+  'semanticscholar.org',
+  'researchgate.net',
+]);
+
+const BOOK_PLATFORM_DOMAINS = new Set([
+  'inventwithpython.com',
+  'books-sol.sbc.org.br',
+  'gutenberg.org',
+  'openstax.org',
+]);
+
+const COURSE_PLATFORM_DOMAINS = new Set([
+  'coursera.org',
+  'edx.org',
+  'ocw.mit.edu',
+  'cs50.harvard.edu',
+  'deeplearning.ai',
+  'complexityexplorer.org',
+  'freecodecamp.org',
+  'classcentral.com',
+  'online.stanford.edu',
+  'udemy.com',
+  'khanacademy.org',
+]);
+
+const TOOL_PLATFORM_DOMAINS = new Set([
+  'huggingface.co',
+  'kaggle.com',
+  'colab.research.google.com',
+  'ollama.com',
+  'streamlit.io',
+  'roadmap.sh',
+  'comses.net',
+]);
+
+const NEWS_ESSAY_DOMAINS = new Set([
+  'revistapesquisa.fapesp.br',
+  'agencia.fapesp.br',
+  'pesquisaparainovacao.fapesp.br',
+  'bv.fapesp.br',
+  'fapesp.br',
+  'exame.com',
+]);
+
+const TOOL_HINT_RE =
+  /\b(ferramenta|ferramentas|tool|tools|app|apps|software|plataforma|cli|ide|editor|biblioteca|library|framework|simulador|simulator|netlogo|ollama|docker|streamlit|jupyter|colab|huggingface|kaggle|extension|plugin|gerador|dashboard|api|mcp|agent|agente)\b|#ferramenta|#tools?|#software|#opensource|#app|#python|#linux|#docker/;
+
+function matchesDomain(host, setOrDomain) {
+  if (!host) return false;
+  if (typeof setOrDomain === 'string') {
+    return host === setOrDomain || host.endsWith(`.${setOrDomain}`);
+  }
+  if (setOrDomain.has(host)) return true;
+  for (const dom of setOrDomain) {
+    if (host.endsWith(`.${dom}`)) return true;
+  }
+  return false;
+}
+
+function inferResourceType({ title, verifiedTitle, tags, primaryUrl, primaryDomain }) {
+  const titleBlob = stripAccents(`${title || ''} ${verifiedTitle || ''}`);
+  const tagsBlob = stripAccents((tags || []).join(' '));
+  const fullBlob = `${titleBlob} ${tagsBlob}`.trim();
+  const urlLower = String(primaryUrl || '').toLowerCase();
+  const host = String(primaryDomain || '').toLowerCase();
+
+  const isExplicitBook =
+    /(?:^|\b|#)(?:livro|livros|ebook|e-book|textbook)\b/.test(fullBlob) ||
+    /(?:^|\s)#books?\b/.test(tagsBlob) ||
+    /(?:^|[\s:(\[-])book\b/.test(titleBlob);
+
+  const isExplicitCourse =
+    /(?:^|\b|#)(?:curso|cursos|course|courses|bootcamp|mooc)\b/.test(fullBlob);
+
+  const isGeneralCourse =
+    isExplicitCourse || /(?:^|\b|#)(?:tutorial|tutoriais)\b/.test(fullBlob);
+
+  // 1. Domain/URL priority rules BEFORE generic textual heuristics
+  // 1a. arXiv & DOI -> Artigo (unless clearly Livro or Curso)
+  if (
+    matchesDomain(host, 'arxiv.org') ||
+    host === 'doi.org' ||
+    urlLower.includes('doi.org/') ||
+    urlLower.includes('/doi/')
+  ) {
+    if (isExplicitBook) return 'Livro';
+    if (isExplicitCourse) return 'Curso';
+    return 'Artigo';
+  }
+
+  // 1b. GitHub/GitLab/Codeberg (primary URL only) -> Repositório (unless explicit Livro or Curso)
+  if (host === 'github.com' || host === 'gitlab.com' || host === 'codeberg.org') {
+    if (isExplicitBook) return 'Livro';
+    if (isExplicitCourse) return 'Curso';
+    return 'Repositório';
+  }
+
+  // 1c. News, essays, scientific journalism, and gov.br -> Artigo or Referência (never Repositório)
+  if (matchesDomain(host, 'nature.com')) {
+    if (isExplicitBook) return 'Livro';
+    if (isExplicitCourse) return 'Curso';
+    return 'Artigo';
+  }
+
+  if (urlLower.includes('anthropic.com/news') || matchesDomain(host, NEWS_ESSAY_DOMAINS)) {
+    if (isExplicitBook) return 'Livro';
+    if (isExplicitCourse) return 'Curso';
+    return 'Referência';
+  }
+
+  if (matchesDomain(host, 'gov.br')) {
+    if (isExplicitCourse) return 'Curso';
+    if (isExplicitBook) return 'Livro';
+    return 'Referência';
+  }
+
+  // 1d. Other academic publishers & journals -> Artigo (unless Livro/Curso)
+  if (matchesDomain(host, ACADEMIC_ARTICLE_DOMAINS)) {
+    if (isExplicitBook) return 'Livro';
+    if (isExplicitCourse) return 'Curso';
+    return 'Artigo';
+  }
+
+  // 1e. Dedicated book/course/tool platforms by primary domain
+  if (matchesDomain(host, BOOK_PLATFORM_DOMAINS)) {
+    return 'Livro';
+  }
+
+  if (matchesDomain(host, COURSE_PLATFORM_DOMAINS)) {
+    if (isExplicitBook) return 'Livro';
+    return 'Curso';
+  }
+
+  if (matchesDomain(host, TOOL_PLATFORM_DOMAINS)) {
+    if (isExplicitBook) return 'Livro';
+    if (isExplicitCourse) return 'Curso';
+    return 'Ferramenta';
+  }
+
+  // 2. General textual / tag heuristics fallback
+  if (isExplicitBook) return 'Livro';
+  if (isGeneralCourse) return 'Curso';
+  if (/#artigos?\b|\bpaper\b|\bpreprint\b|\bartigo\b/.test(fullBlob)) return 'Artigo';
+  if (TOOL_HINT_RE.test(fullBlob)) return 'Ferramenta';
+  return 'Referência';
+}
+
 function isBlockedUrl(urlStr) {
   const lower = String(urlStr || '').toLowerCase();
   return BLOCKED_URL_PATTERNS.some((pat) => lower.includes(pat));
@@ -198,6 +377,7 @@ async function main() {
   let blockedExcluded = 0;
   let challengeDemoted = 0;
   let entitiesDecoded = 0;
+  let githubTitlesCleaned = 0;
   let httpPreserved = 0;
 
   for (const domEntry of verifiedRaw.domains || []) {
@@ -223,7 +403,10 @@ async function main() {
       }
 
       let state = entry.state === 'ok' ? 'ok' : 'review';
-      let cleanTitle = decodedTitle;
+      let cleanTitle = cleanGithubTitle(decodedTitle);
+      if (cleanTitle !== decodedTitle) {
+        githubTitlesCleaned += 1;
+      }
 
       if (isChallengeTitle(decodedTitle)) {
         if (state === 'ok') challengeDemoted += 1;
@@ -265,6 +448,7 @@ async function main() {
   let totalReviewItems = 0;
   let totalEssentialItems = 0;
   let deadOrBlockedLinksDropped = 0;
+  const typeCounts = {};
 
   const nextTracks = (roadmapRaw.tracks || []).map((track) => {
     const nextItems = (track.items || []).map((item) => {
@@ -274,7 +458,11 @@ async function main() {
           ? item.rawLinks
           : Array.isArray(item.verifiedLinks) && item.verifiedLinks.length > 0
             ? item.verifiedLinks.map((vl) => vl.canonical_url || vl.url)
-            : item.links || [];
+            : Array.isArray(item.links) && item.links.length > 0
+              ? item.links
+              : item.canonical_url
+                ? [item.canonical_url]
+                : [];
 
       const seenUrls = new Set();
       const verifiedLinks = [];
@@ -319,10 +507,22 @@ async function main() {
             ? Math.max(...verifiedLinks.map((l) => l.mentions || 1))
             : 1;
 
-      const cleanItemTitle = decodeHtmlEntities(item.title || '');
+      const cleanItemTitle = cleanGithubTitle(item.title || '');
       const cleanSummary = decodeHtmlEntities(item.summary || '');
       const verifiedTitle =
-        primaryLink && primaryLink.state === 'ok' && primaryLink.title ? primaryLink.title : '';
+        primaryLink && primaryLink.state === 'ok' && primaryLink.title
+          ? cleanGithubTitle(primaryLink.title)
+          : '';
+      const cleanTags = (item.tags || []).map((t) => String(t).trim()).filter(Boolean);
+      const primaryUrl = primaryLink ? primaryLink.url : '';
+      const primaryDomain = getHostname(primaryUrl || (primaryLink ? primaryLink.canonical_url : ''));
+      const resourceType = inferResourceType({
+        title: cleanItemTitle,
+        verifiedTitle,
+        tags: cleanTags,
+        primaryUrl,
+        primaryDomain,
+      });
 
       const essential =
         itemState === 'ok' &&
@@ -330,6 +530,7 @@ async function main() {
 
       if (itemState === 'ok') {
         totalVisibleItems += 1;
+        typeCounts[resourceType] = (typeCounts[resourceType] || 0) + 1;
         if (essential) totalEssentialItems += 1;
       } else {
         totalReviewItems += 1;
@@ -342,12 +543,14 @@ async function main() {
         verifiedTitle,
         summary: cleanSummary,
         canonical_url: primaryLink ? primaryLink.canonical_url : '',
+        domain: primaryDomain,
+        resourceType,
         mentions: maxMentions,
         state: itemState,
         essential,
         links: okLinks.map((l) => l.url),
         verifiedLinks: okLinks,
-        tags: (item.tags || []).map((t) => String(t).trim()).filter(Boolean),
+        tags: cleanTags,
       };
     });
 
@@ -375,11 +578,16 @@ async function main() {
   console.log(`  Blocked/hijacked/suspended entries excluded from CV: ${blockedExcluded}`);
   console.log(`  Challenge titles demoted to review: ${challengeDemoted}`);
   console.log(`  Titles with HTML entities decoded: ${entitiesDecoded}`);
+  console.log(`  GitHub titles cleaned: ${githubTitlesCleaned}`);
   console.log(`  http:// URLs preserved: ${httpPreserved}`);
   console.log(`  Dead/blocked/invalid raw links dropped: ${deadOrBlockedLinksDropped}`);
   console.log(`  Visible (state="ok") items: ${totalVisibleItems}`);
   console.log(`  Hidden (state="review") items: ${totalReviewItems}`);
   console.log(`  Essential items (mentions>=2 or perennial domain): ${totalEssentialItems}`);
+  console.log('  Resource types (state="ok"):');
+  for (const [type, cnt] of Object.entries(typeCounts).sort((a, b) => b[1] - a[1])) {
+    console.log(`    - ${type}: ${cnt}`);
+  }
   for (const t of nextTracks) {
     console.log(`    - ${t.name}: ${t.count} ok / ${t.totalCount} total`);
   }
