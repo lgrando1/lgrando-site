@@ -31,7 +31,7 @@ interface RawTrack {
   items: RawItem[];
 }
 
-type FormatKey = 'livros' | 'cursos' | 'github' | 'artigos' | 'ferramentas';
+type ResourceType = 'Livro' | 'Curso' | 'Repositório' | 'Artigo' | 'Ferramenta' | 'Referência';
 
 interface NormalizedItem {
   id: number;
@@ -39,17 +39,32 @@ interface NormalizedItem {
   year: string;
   title: string;
   verifiedTitle: string;
+  resourceTitle: string;
   summary: string;
   canonicalUrl: string;
+  domain: string;
   mentions: number;
+  state: 'ok' | 'review';
   essential: boolean;
   links: string[];
   verifiedLinks: VerifiedLink[];
   tags: string[];
+  displayTags: string[];
   trackIndex: number;
   trackName: string;
-  formats: FormatKey[];
+  trackShort: string;
+  resourceType: ResourceType;
 }
+
+const TRACK_SHORT_NAMES: Record<string, string> = {
+  'IA, Machine Learning & LLMs': 'IA & LLMs',
+  'Outros & Referências Gerais': 'Referências',
+  'Biblioteca & Cursos': 'Biblioteca',
+  'Data Science & Visualização': 'Data Science',
+  'Programação, Linux & Open Source': 'Prog. & Linux',
+  'Pesquisa, Carreira & Oportunidades': 'Pesquisa',
+  'Simulação & Sistemas Complexos': 'Simulação',
+};
 
 const stripAccents = (value: string): string =>
   value
@@ -68,47 +83,74 @@ const toHref = (value: string): string => {
   return s.startsWith('http://') || s.startsWith('https://') ? s : `https://${s}`;
 };
 
-const classifyFormats = (
+const extractDomain = (value: string): string => {
+  if (!value || !isValidUrl(value)) return '';
+  try {
+    return new URL(toHref(value)).hostname.toLowerCase().replace(/^www\./, '');
+  } catch {
+    return '';
+  }
+};
+
+const TOOL_HINT_RE =
+  /\b(ferramenta|ferramentas|tool|tools|app|apps|software|plataforma|cli|ide|editor|biblioteca|library|framework|simulador|simulator|netlogo|ollama|docker|streamlit|jupyter|colab|huggingface|kaggle|extension|plugin|gerador|dashboard|api|mcp|agent|agente)\b|#ferramenta|#tools?|#software|#opensource|#app|#python|#linux|#docker/;
+
+const inferResourceType = (
   title: string,
   verifiedTitle: string,
   tags: string[],
   links: string[],
-): FormatKey[] => {
-  const titleAndTags = stripAccents(`${title} ${verifiedTitle} ${tags.join(' ')}`);
-  const tagsNorm = stripAccents(tags.join(' '));
+  domain: string,
+): ResourceType => {
+  const blob = stripAccents(`${title} ${verifiedTitle} ${tags.join(' ')}`);
   const linksLower = links.join(' ').toLowerCase();
 
-  const formats: FormatKey[] = [];
-  if (/(?:^|\b|#)(?:livro|livros|book|books|ebook|e-book)\b/.test(titleAndTags)) {
-    formats.push('livros');
+  if (/(?:^|\b|#)(?:livro|livros|book|books|ebook|e-book)\b/.test(blob)) {
+    return 'Livro';
   }
-  if (/(?:^|\b|#)(?:curso|cursos|course|courses|tutorial|tutoriais)\b/.test(titleAndTags)) {
-    formats.push('cursos');
+  if (/(?:^|\b|#)(?:curso|cursos|course|courses|tutorial|tutoriais|bootcamp|mooc)\b/.test(blob)) {
+    return 'Curso';
   }
-  if (linksLower.includes('github.com')) {
-    formats.push('github');
+  if (
+    domain === 'github.com' ||
+    domain === 'gitlab.com' ||
+    domain === 'codeberg.org' ||
+    linksLower.includes('github.com')
+  ) {
+    return 'Repositório';
   }
   if (
     linksLower.includes('arxiv.org') ||
     linksLower.includes('doi.org') ||
-    /#artigos?\b/.test(tagsNorm)
+    linksLower.includes('ieeexplore.ieee.org') ||
+    linksLower.includes('nature.com') ||
+    linksLower.includes('sciencedirect.com') ||
+    linksLower.includes('springer.com') ||
+    linksLower.includes('inria.hal.science') ||
+    linksLower.includes('scielo.') ||
+    /#artigos?\b|\bpaper\b|\bpreprint\b/.test(blob)
   ) {
-    formats.push('artigos');
+    return 'Artigo';
   }
-  if (formats.length === 0) {
-    formats.push('ferramentas');
+  if (
+    TOOL_HINT_RE.test(blob) ||
+    domain === 'huggingface.co' ||
+    domain === 'kaggle.com' ||
+    domain === 'colab.research.google.com' ||
+    domain === 'ollama.com' ||
+    domain === 'streamlit.io' ||
+    domain === 'roadmap.sh'
+  ) {
+    return 'Ferramenta';
   }
-  return formats;
+  return 'Referência';
 };
 
 const isDistinctVerifiedTitle = (title: string, verifiedTitle: string): boolean => {
   if (!verifiedTitle) return false;
-  const a = stripAccents(title).slice(0, 36);
-  const b = stripAccents(verifiedTitle).slice(0, 36);
-  return a !== b;
+  return stripAccents(title).slice(0, 36) !== stripAccents(verifiedTitle).slice(0, 36);
 };
 
-// Keep only state === "ok" items visible by default (items demoted to "review" stay hidden)
 const rawTracks = roadmapData.tracks as RawTrack[];
 
 const tracks = rawTracks.map((track, index) => {
@@ -117,64 +159,83 @@ const tracks = rawTracks.map((track, index) => {
     index,
     code: String(index + 1).padStart(2, '0'),
     name: track.name,
+    shortName: TRACK_SHORT_NAMES[track.name] || track.name,
     count: okCount,
   };
 });
 
+// Include ok and review items in store (review items stay hidden unless "Mostrar em revisão" is toggled)
 const allItems: NormalizedItem[] = rawTracks
   .flatMap((track, trackIndex) =>
-    track.items
-      .filter((item) => (item.state ?? 'ok') === 'ok')
-      .map((item) => {
-        const cleanVerifiedLinks = (item.verifiedLinks ?? []).filter(
-          (vl) => vl.state === 'ok' && isValidUrl(vl.url),
-        );
-        const cleanLinks =
-          cleanVerifiedLinks.length > 0
-            ? cleanVerifiedLinks.map((vl) => vl.url.trim())
-            : (item.links ?? []).map((lk) => String(lk).trim()).filter(isValidUrl);
+    track.items.map((item) => {
+      const state: 'ok' | 'review' = item.state === 'review' ? 'review' : 'ok';
+      const cleanVerifiedLinks = (item.verifiedLinks ?? []).filter((vl) => isValidUrl(vl.url));
+      const cleanLinks =
+        cleanVerifiedLinks.length > 0
+          ? cleanVerifiedLinks.map((vl) => vl.url.trim())
+          : (item.links ?? []).map((lk) => String(lk).trim()).filter(isValidUrl);
 
-        const cleanTags = (item.tags ?? [])
-          .map((tg) => String(tg).trim())
-          .filter(Boolean);
-        const cleanTitle = String(item.title ?? '').replace(/\s+/g, ' ').trim();
-        const cleanVerifiedTitle = String(item.verifiedTitle ?? '').replace(/\s+/g, ' ').trim();
-        const cleanSummary = String(item.summary ?? '').replace(/\s+/g, ' ').trim();
-        const dateStr = String(item.date ?? '').trim();
+      const cleanTags = (item.tags ?? [])
+        .map((tg) => String(tg).trim())
+        .filter(Boolean);
+      const displayTags = cleanTags
+        .filter((tg) => stripAccents(tg) !== '#simulacao')
+        .slice(0, 3);
 
-        return {
-          id: item.id,
-          date: dateStr,
-          year: dateStr.slice(0, 4),
-          title: cleanTitle,
-          verifiedTitle: cleanVerifiedTitle,
-          summary: cleanSummary,
-          canonicalUrl: String(item.canonical_url ?? cleanLinks[0] ?? '').trim(),
-          mentions: typeof item.mentions === 'number' && item.mentions > 0 ? item.mentions : 1,
-          essential: Boolean(item.essential),
-          links: cleanLinks,
-          verifiedLinks: cleanVerifiedLinks,
-          tags: cleanTags,
-          trackIndex,
-          trackName: track.name,
-          formats: classifyFormats(cleanTitle, cleanVerifiedTitle, cleanTags, cleanLinks),
-        };
-      }),
+      const cleanTitle = String(item.title ?? '').replace(/\s+/g, ' ').trim();
+      const cleanVerifiedTitle = String(item.verifiedTitle ?? '').replace(/\s+/g, ' ').trim();
+      const cleanSummary = String(item.summary ?? '').replace(/\s+/g, ' ').trim();
+      const dateStr = String(item.date ?? '').trim();
+      const primaryUrl = cleanLinks[0] || String(item.canonical_url ?? '').trim();
+      const domain = extractDomain(primaryUrl);
+
+      return {
+        id: item.id,
+        date: dateStr,
+        year: dateStr.slice(0, 4),
+        title: cleanTitle,
+        verifiedTitle: cleanVerifiedTitle,
+        resourceTitle: cleanVerifiedTitle || cleanTitle,
+        summary: cleanSummary,
+        canonicalUrl: String(item.canonical_url ?? primaryUrl).trim(),
+        domain,
+        mentions: typeof item.mentions === 'number' && item.mentions > 0 ? item.mentions : 1,
+        state,
+        essential: state === 'ok' && Boolean(item.essential),
+        links: cleanLinks,
+        verifiedLinks: cleanVerifiedLinks,
+        tags: cleanTags,
+        displayTags,
+        trackIndex,
+        trackName: track.name,
+        trackShort: TRACK_SHORT_NAMES[track.name] || track.name,
+        resourceType: inferResourceType(
+          cleanTitle,
+          cleanVerifiedTitle,
+          cleanTags,
+          cleanLinks,
+          domain,
+        ),
+      };
+    }),
   )
   .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.id - a.id));
 
+const okItems = allItems.filter((item) => item.state === 'ok');
+const reviewCount = allItems.length - okItems.length;
 const PAGE_SIZE = 30;
-const initialItems = allItems.slice(0, PAGE_SIZE);
-const totalCount = allItems.length;
-const essentialCount = allItems.filter((item) => item.essential).length;
+const initialItems = okItems.slice(0, PAGE_SIZE);
+const totalOkCount = okItems.length;
+const essentialCount = okItems.filter((item) => item.essential).length;
 
-const formatFilters: { key: 'all' | FormatKey; label: string }[] = [
-  { key: 'all', label: 'Todos' },
-  { key: 'livros', label: 'Livros' },
-  { key: 'cursos', label: 'Cursos' },
-  { key: 'github', label: 'GitHub' },
-  { key: 'artigos', label: 'Artigos' },
-  { key: 'ferramentas', label: 'Ferramentas' },
+const resourceTypeOptions: { key: 'all' | ResourceType; label: string }[] = [
+  { key: 'all', label: 'Todos os tipos' },
+  { key: 'Livro', label: 'Livro' },
+  { key: 'Curso', label: 'Curso' },
+  { key: 'Repositório', label: 'Repositório' },
+  { key: 'Artigo', label: 'Artigo' },
+  { key: 'Ferramenta', label: 'Ferramenta' },
+  { key: 'Referência', label: 'Referência' },
 ];
 
 const yearFilters = [
@@ -194,7 +255,7 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
   description="Acervo estático de trilhas temáticas e links verificados do canal @simulacao (2023–2026) sobre IA, Simulação, Ciência de Dados e Programação."
   currentPath="/roadmaps/"
 >
-  <div id="roadmaps-app" data-total={totalCount} data-page-size={PAGE_SIZE}>
+  <div id="roadmaps-app" data-total={totalOkCount} data-page-size={PAGE_SIZE}>
     <!-- Editorial Header -->
     <header class="border-b border-linha pb-5" lang="pt-BR">
       <h1 class="font-display text-3xl font-semibold text-tinta">Roadmaps &amp; Curadoria</h1>
@@ -221,7 +282,7 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
           aria-pressed="true"
           class="cursor-pointer rounded-none border border-tinta bg-tinta px-5 py-2.5 text-left font-mono text-xs uppercase tracking-[0.08em] text-papel transition-colors md:text-center"
         >
-          ALL <span class="ml-1.5 opacity-80">({totalCount})</span>
+          ALL <span class="ml-1.5 opacity-80">({totalOkCount})</span>
         </button>
 
         <div aria-hidden="true" class="ml-6 h-5 w-px bg-linha md:ml-0"></div>
@@ -263,10 +324,10 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
       </div>
     </section>
 
-    <!-- Search, view toggle, Essenciais quick filter, and combinable format/year filters -->
+    <!-- Search, Tipo/Trilha selectors, Essenciais, Review toggle, View switcher, and CSV export -->
     <section aria-label="Busca e filtros do acervo" class="mt-6 space-y-4 border-b border-linha pb-5" lang="pt-BR">
-      <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div class="w-full sm:max-w-lg">
+      <div class="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_180px_210px]">
+        <div>
           <label
             for="roadmap-search"
             class="block font-mono text-[11px] uppercase tracking-[0.08em] text-tinta-suave"
@@ -277,23 +338,92 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
             id="roadmap-search"
             type="search"
             autocomplete="off"
-            placeholder="Ex.: simulacao python, rag ollama, github livro..."
+            placeholder="Ex.: livro python, curso sql, rag ollama..."
             class="mt-1.5 w-full rounded-none border border-linha bg-papel px-3 py-2 font-mono text-xs text-tinta placeholder:text-tinta-suave/70 focus:border-caneta focus:outline-none"
           />
         </div>
 
-        <!-- View switcher: Lista (default) / Grade / Grafo -->
-        <div class="flex flex-wrap items-center justify-between gap-2.5 sm:justify-end">
+        <div>
+          <label
+            for="roadmap-type-select"
+            class="block font-mono text-[11px] uppercase tracking-[0.08em] text-tinta-suave"
+          >
+            Tipo
+          </label>
+          <select
+            id="roadmap-type-select"
+            class="mt-1.5 w-full cursor-pointer rounded-none border border-linha bg-papel px-2.5 py-2 font-mono text-xs text-tinta focus:border-caneta focus:outline-none"
+          >
+            {resourceTypeOptions.map((opt) => (
+              <option value={opt.key}>{opt.label}</option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label
+            for="roadmap-track-select"
+            class="block font-mono text-[11px] uppercase tracking-[0.08em] text-tinta-suave"
+          >
+            Trilha
+          </label>
+          <select
+            id="roadmap-track-select"
+            class="mt-1.5 w-full cursor-pointer rounded-none border border-linha bg-papel px-2.5 py-2 font-mono text-xs text-tinta focus:border-caneta focus:outline-none"
+          >
+            <option value="all">Todas as trilhas</option>
+            {tracks.map((tr) => (
+              <option value={String(tr.index)}>{tr.name}</option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      <!-- View switcher, Essenciais, Year chips, Review toggle, and Export CSV -->
+      <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div class="flex flex-wrap items-center gap-2">
           <button
             type="button"
             id="roadmap-essentials-btn"
             aria-pressed="false"
             title="Links com 2+ menções ou domínios perenes verificados"
-            class="cursor-pointer rounded-none border border-linha bg-papel-ficha px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.06em] text-tinta transition-colors hover:border-terracota hover:text-terracota"
+            class="cursor-pointer rounded-none border border-linha bg-papel-ficha px-2.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.06em] text-tinta transition-colors hover:border-terracota hover:text-terracota"
           >
             Essenciais ({essentialCount})
           </button>
 
+          <div class="flex flex-wrap items-center gap-1" role="group" aria-label="Filtrar por ano">
+            <span class="mr-0.5 font-mono text-[11px] uppercase tracking-[0.08em] text-tinta-suave">
+              Ano:
+            </span>
+            {yearFilters.map((y, idx) => (
+              <button
+                type="button"
+                data-year-btn={y.key}
+                aria-pressed={idx === 0 ? 'true' : 'false'}
+                class:list={[
+                  'cursor-pointer rounded-none border px-2 py-1 font-mono text-[11px] transition-colors',
+                  idx === 0
+                    ? 'border-tinta bg-tinta text-papel'
+                    : 'border-linha bg-papel-ficha text-tinta hover:border-caneta hover:text-caneta',
+                ]}
+              >
+                {y.label}
+              </button>
+            ))}
+          </div>
+
+          <label class="inline-flex cursor-pointer items-center gap-1.5 pl-1 font-mono text-[11px] text-tinta-suave select-none hover:text-tinta">
+            <input
+              id="roadmap-review-toggle"
+              type="checkbox"
+              class="h-3.5 w-3.5 accent-tinta"
+            />
+            <span>Mostrar em revisão ({reviewCount})</span>
+          </label>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
           <div
             role="group"
             aria-label="Modo de visualização"
@@ -303,7 +433,7 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
               type="button"
               data-view-btn="list"
               aria-pressed="true"
-              class="cursor-pointer rounded-none border-r border-linha bg-tinta px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.06em] text-papel transition-colors"
+              class="cursor-pointer rounded-none border-r border-linha bg-tinta px-2.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.06em] text-papel transition-colors"
             >
               Lista
             </button>
@@ -311,71 +441,42 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
               type="button"
               data-view-btn="grid"
               aria-pressed="false"
-              class="cursor-pointer rounded-none border-r border-linha bg-papel-ficha px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.06em] text-tinta transition-colors hover:text-caneta"
+              class="cursor-pointer rounded-none border-r border-linha bg-papel-ficha px-2.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.06em] text-tinta transition-colors hover:text-caneta"
             >
               Grade
             </button>
             <button
               type="button"
+              data-view-btn="sheet"
+              aria-pressed="false"
+              class="cursor-pointer rounded-none border-r border-linha bg-papel-ficha px-2.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.06em] text-tinta transition-colors hover:text-caneta"
+            >
+              Planilha
+            </button>
+            <button
+              type="button"
               data-view-btn="graph"
               aria-pressed="false"
-              class="cursor-pointer rounded-none bg-papel-ficha px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.06em] text-tinta transition-colors hover:text-caneta"
+              class="cursor-pointer rounded-none bg-papel-ficha px-2.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.06em] text-tinta transition-colors hover:text-caneta"
             >
               Grafo
             </button>
           </div>
-        </div>
-      </div>
 
-      <!-- Format & Year combinable filter chips -->
-      <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar por formato">
-          <span class="mr-1 font-mono text-[11px] uppercase tracking-[0.08em] text-tinta-suave">
-            Formato:
-          </span>
-          {formatFilters.map((f, idx) => (
-            <button
-              type="button"
-              data-format-btn={f.key}
-              aria-pressed={idx === 0 ? 'true' : 'false'}
-              class:list={[
-                'cursor-pointer rounded-none border px-2.5 py-1 font-mono text-[11px] transition-colors',
-                idx === 0
-                  ? 'border-tinta bg-tinta text-papel'
-                  : 'border-linha bg-papel-ficha text-tinta hover:border-caneta hover:text-caneta',
-              ]}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
-
-        <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar por ano">
-          <span class="mr-1 font-mono text-[11px] uppercase tracking-[0.08em] text-tinta-suave">
-            Ano:
-          </span>
-          {yearFilters.map((y, idx) => (
-            <button
-              type="button"
-              data-year-btn={y.key}
-              aria-pressed={idx === 0 ? 'true' : 'false'}
-              class:list={[
-                'cursor-pointer rounded-none border px-2.5 py-1 font-mono text-[11px] transition-colors',
-                idx === 0
-                  ? 'border-tinta bg-tinta text-papel'
-                  : 'border-linha bg-papel-ficha text-tinta hover:border-caneta hover:text-caneta',
-              ]}
-            >
-              {y.label}
-            </button>
-          ))}
+          <button
+            id="roadmap-export-csv"
+            type="button"
+            class="cursor-pointer rounded-none border border-linha bg-papel-ficha px-2.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.06em] text-tinta transition-colors hover:border-caneta hover:text-caneta"
+          >
+            Exportar CSV
+          </button>
         </div>
       </div>
 
       <!-- Status & Reset row -->
       <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
         <p id="roadmap-status" class="font-mono text-xs text-tinta-suave" aria-live="polite">
-          Exibindo {initialItems.length} de {totalCount} itens verificados
+          Exibindo {initialItems.length} de {totalOkCount} itens verificados
         </p>
         <button
           id="roadmap-reset"
@@ -498,9 +599,9 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
                 )}
               </div>
               <div class="flex shrink-0 items-baseline gap-3">
-                {item.tags.length > 0 && (
+                {item.displayTags.length > 0 && (
                   <span class="font-mono text-[11px] text-tinta-suave">
-                    {item.tags.slice(0, 2).join(', ')}
+                    {item.displayTags.slice(0, 2).join(', ')}
                   </span>
                 )}
                 {item.links[0] && (
@@ -509,7 +610,7 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
                     target="_blank"
                     rel="noopener noreferrer"
                     title={`Abrir ${item.links[0]}`}
-                    aria-label={`Abrir link direto de ${item.verifiedTitle || item.title}`}
+                    aria-label={`Abrir link direto de ${item.resourceTitle}`}
                     class="font-mono text-xs text-caneta no-underline hover:text-terracota"
                   >
                     ↗
@@ -529,7 +630,7 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
         type="button"
         class="cursor-pointer rounded-none border border-tinta bg-papel-ficha px-5 py-2 font-mono text-xs uppercase tracking-[0.08em] text-tinta transition-colors hover:bg-tinta hover:text-papel"
       >
-        Mostrar mais (+{PAGE_SIZE} · {totalCount - initialItems.length} restantes)
+        Mostrar mais (+{PAGE_SIZE} · {totalOkCount - initialItems.length} restantes)
       </button>
     </div>
 
@@ -607,7 +708,8 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
       const tracksEl = document.getElementById('roadmap-tracks-store');
       const allItems = storeEl ? JSON.parse(storeEl.textContent || '[]') : [];
       const tracks = tracksEl ? JSON.parse(tracksEl.textContent || '[]') : [];
-      const total = Number(app.dataset.total || allItems.length);
+      const okItems = allItems.filter((it) => it.state === 'ok');
+      const totalOk = Number(app.dataset.total || okItems.length);
       const pageSize = Number(app.dataset.pageSize || '30');
 
       const normalize = (str) =>
@@ -641,6 +743,8 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
         return {
           item,
           tagKeys: new Set((item.tags || []).map((t) => String(t).trim().toLowerCase())),
+          sortTitle: normalize(item.resourceTitle || item.title),
+          sortDomain: normalize(item.domain || ''),
           searchText: normalize(
             [
               item.title,
@@ -650,6 +754,8 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
               (item.tags || []).join(' '),
               (item.links || []).join(' '),
               canonicalUrls,
+              item.domain,
+              item.resourceType,
               item.trackName,
               item.date,
             ].join(' '),
@@ -658,12 +764,16 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
       });
 
       const trackButtons = Array.from(app.querySelectorAll('[data-track-btn]'));
-      const formatButtons = Array.from(app.querySelectorAll('[data-format-btn]'));
       const yearButtons = Array.from(app.querySelectorAll('[data-year-btn]'));
       const viewButtons = Array.from(app.querySelectorAll('[data-view-btn]'));
-      const essentialsBtn = document.getElementById('roadmap-essentials-btn');
 
       const searchInput = document.getElementById('roadmap-search');
+      const typeSelect = document.getElementById('roadmap-type-select');
+      const trackSelect = document.getElementById('roadmap-track-select');
+      const essentialsBtn = document.getElementById('roadmap-essentials-btn');
+      const reviewToggle = document.getElementById('roadmap-review-toggle');
+      const exportCsvBtn = document.getElementById('roadmap-export-csv');
+
       const statusEl = document.getElementById('roadmap-status');
       const resetBtn = document.getElementById('roadmap-reset');
       const resultsEl = document.getElementById('roadmap-results');
@@ -698,13 +808,16 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
       let activeTrackName = '';
       let activeTag = '';
       let activeTagLabel = '';
-      let activeFormat = 'all';
+      let activeType = 'all';
       let activeYear = 'all';
       let onlyEssentials = false;
+      let includeReview = false;
       let viewMode = 'list';
       let query = '';
+      let sortBy = 'date'; // 'date' | 'resource' | 'domain' | 'mentions'
+      let sortDir = 'desc'; // 'asc' | 'desc'
       let visibleLimit = pageSize;
-      let filteredItems = allItems;
+      let filteredEntries = preparedItems.filter((e) => e.item.state === 'ok');
       let graphApi = null;
 
       function setChipStyles(buttons, activeVal, attrName) {
@@ -732,6 +845,9 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
       }
 
       function updateTrackStyles() {
+        if (trackSelect && trackSelect.value !== activeTrack) {
+          trackSelect.value = activeTrack;
+        }
         for (const btn of trackButtons) {
           const isSelected = btn.dataset.trackBtn === activeTrack;
           btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
@@ -829,7 +945,14 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
         const right = document.createElement('div');
         right.className = 'flex shrink-0 items-baseline gap-3';
 
-        const tags = (item.tags || []).slice(0, 2);
+        if (item.state === 'review') {
+          const rev = document.createElement('span');
+          rev.className = 'font-mono text-[10px] uppercase text-tinta-suave';
+          rev.textContent = '[revisão]';
+          right.appendChild(rev);
+        }
+
+        const tags = (item.displayTags || []).slice(0, 2);
         if (tags.length > 0) {
           const tagsSpan = document.createElement('span');
           tagsSpan.className = 'font-mono text-[11px] text-tinta-suave';
@@ -844,7 +967,7 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
           a.target = '_blank';
           a.rel = 'noopener noreferrer';
           a.title = `Abrir ${firstValidLink}`;
-          a.setAttribute('aria-label', `Abrir link direto de ${item.verifiedTitle || item.title}`);
+          a.setAttribute('aria-label', `Abrir link direto de ${item.resourceTitle}`);
           a.className = 'font-mono text-xs text-caneta no-underline hover:text-terracota';
           a.textContent = '↗';
           right.appendChild(a);
@@ -880,6 +1003,13 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
           leftMeta.appendChild(m);
         }
 
+        if (item.state === 'review') {
+          const rev = document.createElement('span');
+          rev.className = 'text-[10px] uppercase';
+          rev.textContent = '[revisão]';
+          leftMeta.appendChild(rev);
+        }
+
         meta.appendChild(leftMeta);
 
         const rightMeta = document.createElement('div');
@@ -896,7 +1026,7 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
           a.target = '_blank';
           a.rel = 'noopener noreferrer';
           a.title = `Abrir ${validLinks[0]}`;
-          a.setAttribute('aria-label', `Abrir link direto de ${item.verifiedTitle || item.title}`);
+          a.setAttribute('aria-label', `Abrir link direto de ${item.resourceTitle}`);
           a.className = 'text-caneta no-underline hover:text-terracota';
           a.textContent = '↗';
           rightMeta.appendChild(a);
@@ -922,7 +1052,7 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
 
         card.appendChild(top);
 
-        const tags = (item.tags || []).slice(0, 3);
+        const tags = (item.displayTags || []).slice(0, 3);
         if (tags.length > 0) {
           const tagRow = document.createElement('div');
           tagRow.className = 'mt-3 border-t border-linha pt-2 font-mono text-[11px] text-tinta-suave';
@@ -933,12 +1063,150 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
         return card;
       }
 
+      function createSheetTable(slice) {
+        const scroller = document.createElement('div');
+        scroller.className = 'overflow-x-auto border border-linha bg-papel';
+
+        const table = document.createElement('table');
+        table.className = 'w-full min-w-[780px] border-collapse text-left text-sm';
+
+        const thead = document.createElement('thead');
+        thead.className = 'border-b border-linha bg-papel-ficha font-mono text-[11px] uppercase tracking-[0.06em] text-tinta-suave';
+
+        const headerRow = document.createElement('tr');
+        const columns = [
+          { key: 'resource', label: 'Recurso', sortable: true, cls: 'w-[38%] px-3 py-2.5' },
+          { key: 'type', label: 'Tipo', sortable: false, cls: 'w-[10%] px-3 py-2.5' },
+          { key: 'track', label: 'Trilha', sortable: false, cls: 'w-[13%] px-3 py-2.5' },
+          { key: 'tags', label: 'Tags', sortable: false, cls: 'w-[19%] px-3 py-2.5' },
+          { key: 'domain', label: 'Domínio', sortable: true, cls: 'w-[13%] px-3 py-2.5' },
+          { key: 'mentions', label: 'Menções', sortable: true, cls: 'w-[7%] px-3 py-2.5 text-right' },
+        ];
+
+        for (const col of columns) {
+          const th = document.createElement('th');
+          th.scope = 'col';
+          th.className = `${col.cls} border-r border-linha last:border-r-0 font-medium`;
+
+          if (col.sortable) {
+            const isActive = sortBy === col.key;
+            th.setAttribute('aria-sort', isActive ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none');
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.dataset.sortKey = col.key;
+            const arrow = isActive ? (sortDir === 'asc' ? ' ▲' : ' ▼') : '';
+            btn.className = `inline-flex cursor-pointer items-center gap-1 uppercase tracking-[0.06em] ${
+              isActive ? 'font-semibold text-tinta' : 'text-tinta-suave hover:text-tinta'
+            }`;
+            btn.textContent = `${col.label}${arrow}`;
+            th.appendChild(btn);
+          } else {
+            th.textContent = col.label;
+          }
+
+          headerRow.appendChild(th);
+        }
+        thead.appendChild(headerRow);
+        table.appendChild(thead);
+
+        const tbody = document.createElement('tbody');
+        tbody.className = 'divide-y divide-linha';
+
+        for (const item of slice) {
+          const tr = document.createElement('tr');
+          tr.className = 'transition-colors hover:bg-papel-ficha/60';
+
+          // 1. Recurso
+          const tdRes = document.createElement('td');
+          tdRes.className = 'border-r border-linha px-3 py-2 align-top';
+
+          const resWrap = document.createElement('div');
+          resWrap.className = 'flex items-baseline justify-between gap-2';
+
+          const titleBtn = document.createElement('button');
+          titleBtn.type = 'button';
+          titleBtn.dataset.openId = String(item.id);
+          titleBtn.className =
+            'min-w-0 cursor-pointer text-left font-display text-[0.94rem] font-medium leading-snug text-tinta hover:text-caneta hover:underline';
+          titleBtn.textContent = item.resourceTitle;
+          resWrap.appendChild(titleBtn);
+
+          const firstValidLink = (item.links || []).find(isValidLink);
+          if (firstValidLink) {
+            const a = document.createElement('a');
+            a.href = toHref(firstValidLink);
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            a.title = `Abrir ${firstValidLink}`;
+            a.setAttribute('aria-label', `Abrir link direto de ${item.resourceTitle}`);
+            a.className = 'shrink-0 font-mono text-xs text-caneta no-underline hover:text-terracota';
+            a.textContent = '↗';
+            resWrap.appendChild(a);
+          }
+
+          tdRes.appendChild(resWrap);
+
+          if (item.state === 'review') {
+            const rev = document.createElement('span');
+            rev.className = 'mt-0.5 inline-block font-mono text-[10px] uppercase text-tinta-suave';
+            rev.textContent = '[revisão]';
+            tdRes.appendChild(rev);
+          }
+          tr.appendChild(tdRes);
+
+          // 2. Tipo
+          const tdType = document.createElement('td');
+          tdType.className = 'border-r border-linha px-3 py-2 align-top font-mono text-[11px] text-tinta';
+          tdType.textContent = item.resourceType;
+          tr.appendChild(tdType);
+
+          // 3. Trilha
+          const tdTrack = document.createElement('td');
+          tdTrack.className = 'border-r border-linha px-3 py-2 align-top font-mono text-[11px] text-tinta-suave';
+          tdTrack.title = item.trackName;
+          tdTrack.textContent = item.trackShort;
+          tr.appendChild(tdTrack);
+
+          // 4. Tags (up to 3, excluding #simulacao)
+          const tdTags = document.createElement('td');
+          tdTags.className = 'border-r border-linha px-3 py-2 align-top font-mono text-[11px] text-tinta-suave';
+          tdTags.textContent = (item.displayTags || []).slice(0, 3).join(', ') || '—';
+          tr.appendChild(tdTags);
+
+          // 5. Domínio (host without www.)
+          const tdDom = document.createElement('td');
+          tdDom.className = 'border-r border-linha px-3 py-2 align-top font-mono text-[11px] text-tinta-suave';
+          tdDom.textContent = item.domain || '—';
+          tr.appendChild(tdDom);
+
+          // 6. Menções
+          const tdMent = document.createElement('td');
+          tdMent.className = 'px-3 py-2 align-top text-right font-mono text-[11px]';
+          if (item.mentions > 1) {
+            const span = document.createElement('span');
+            span.className = 'font-medium text-terracota';
+            span.textContent = `${item.mentions}×`;
+            tdMent.appendChild(span);
+          } else {
+            tdMent.className += ' text-tinta-suave';
+            tdMent.textContent = '—';
+          }
+          tr.appendChild(tdMent);
+
+          tbody.appendChild(tr);
+        }
+
+        table.appendChild(tbody);
+        scroller.appendChild(table);
+        return scroller;
+      }
+
       function ensureGraph() {
         if (graphApi || !graphCanvas) return graphApi;
         graphApi = createRoadmapGraph({
           canvas: graphCanvas,
           tracks,
-          allItems,
+          allItems: okItems,
           onSelectTrack(trackIdx, trackName) {
             if (activeTrack === trackIdx) {
               activeTrack = 'all';
@@ -995,12 +1263,16 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
 
       function getGraphState() {
         const hasFilters =
-          onlyEssentials || activeFormat !== 'all' || activeYear !== 'all' || query.trim() !== '';
+          onlyEssentials ||
+          includeReview ||
+          activeType !== 'all' ||
+          activeYear !== 'all' ||
+          query.trim() !== '';
         return {
           activeTrack,
           activeTag,
           hasFilters,
-          filteredItems,
+          filteredItems: filteredEntries.map((e) => e.item),
         };
       }
 
@@ -1009,9 +1281,11 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
           activeTrack !== 'all' ||
           Boolean(activeTag) ||
           onlyEssentials ||
-          activeFormat !== 'all' ||
+          includeReview ||
+          activeType !== 'all' ||
           activeYear !== 'all' ||
-          query.trim() !== '';
+          query.trim() !== '' ||
+          sortBy !== 'date';
 
         if (resetBtn) {
           resetBtn.hidden = !hasFilters;
@@ -1020,29 +1294,29 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
         const parts = [];
         if (activeTrack !== 'all' && activeTrackName) parts.push(`"${activeTrackName}"`);
         if (onlyEssentials) parts.push('Essenciais');
+        if (activeType !== 'all') parts.push(activeType);
         if (activeTag) parts.push(activeTagLabel || activeTag);
-        if (activeFormat !== 'all') {
-          const label = formatButtons.find((b) => b.dataset.formatBtn === activeFormat)?.textContent?.trim();
-          if (label) parts.push(label);
-        }
         if (activeYear !== 'all') parts.push(activeYear);
+        if (includeReview) parts.push('+ em revisão');
         if (query.trim()) parts.push(`busca "${query.trim()}"`);
         const suffix = parts.length > 0 ? ` (${parts.join(', ')})` : '';
+
+        const totalMatched = filteredEntries.length;
 
         if (viewMode === 'graph') {
           if (resultsEl) resultsEl.hidden = true;
           if (paginationWrap) paginationWrap.hidden = true;
-          if (emptyEl) emptyEl.hidden = filteredItems.length > 0;
-          if (graphPanel) graphPanel.hidden = filteredItems.length === 0;
+          if (emptyEl) emptyEl.hidden = totalMatched > 0;
+          if (graphPanel) graphPanel.hidden = totalMatched === 0;
 
           if (statusEl) {
             statusEl.textContent =
-              filteredItems.length === total && !hasFilters
-                ? `Grafo panorâmico de ${total} itens verificados em ${tracks.length} trilhas`
-                : `Subgrafo com ${filteredItems.length} itens encontrados${suffix}`;
+              totalMatched === totalOk && !hasFilters
+                ? `Grafo panorâmico de ${totalOk} itens verificados em ${tracks.length} trilhas`
+                : `Subgrafo com ${totalMatched} itens encontrados${suffix}`;
           }
 
-          if (filteredItems.length > 0) {
+          if (totalMatched > 0) {
             const api = ensureGraph();
             api?.activate(getGraphState());
           } else {
@@ -1057,26 +1331,30 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
 
         if (!resultsEl) return;
 
-        const slice = filteredItems.slice(0, visibleLimit);
+        const slice = filteredEntries.slice(0, visibleLimit).map((e) => e.item);
         resultsEl.textContent = '';
 
         if (slice.length > 0) {
-          const wrapper = document.createElement('div');
-          if (viewMode === 'list') {
-            wrapper.className = 'divide-y divide-linha border-b border-linha';
-            for (const item of slice) {
-              wrapper.appendChild(createListRow(item));
-            }
+          if (viewMode === 'sheet') {
+            resultsEl.appendChild(createSheetTable(slice));
           } else {
-            wrapper.className = 'grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3';
-            for (const item of slice) {
-              wrapper.appendChild(createGridCard(item));
+            const wrapper = document.createElement('div');
+            if (viewMode === 'list') {
+              wrapper.className = 'divide-y divide-linha border-b border-linha';
+              for (const item of slice) {
+                wrapper.appendChild(createListRow(item));
+              }
+            } else {
+              wrapper.className = 'grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3';
+              for (const item of slice) {
+                wrapper.appendChild(createGridCard(item));
+              }
             }
+            resultsEl.appendChild(wrapper);
           }
-          resultsEl.appendChild(wrapper);
         }
 
-        const remaining = filteredItems.length - slice.length;
+        const remaining = totalMatched - slice.length;
         if (paginationWrap && loadMoreBtn) {
           if (remaining > 0) {
             paginationWrap.hidden = false;
@@ -1088,16 +1366,36 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
         }
 
         if (emptyEl) {
-          emptyEl.hidden = filteredItems.length > 0;
+          emptyEl.hidden = totalMatched > 0;
         }
 
         if (statusEl) {
-          if (filteredItems.length === total && !hasFilters) {
-            statusEl.textContent = `Exibindo ${slice.length} de ${total} itens verificados`;
+          if (totalMatched === totalOk && !hasFilters) {
+            statusEl.textContent = `Exibindo ${slice.length} de ${totalOk} itens verificados`;
           } else {
-            statusEl.textContent = `Exibindo ${slice.length} de ${filteredItems.length} itens encontrados${suffix}`;
+            statusEl.textContent = `Exibindo ${slice.length} de ${totalMatched} itens encontrados${suffix}`;
           }
         }
+      }
+
+      function sortEntries(entries) {
+        if (sortBy === 'date') return entries;
+        const factor = sortDir === 'asc' ? 1 : -1;
+        return entries.slice().sort((a, b) => {
+          if (sortBy === 'mentions') {
+            const diff = (a.item.mentions - b.item.mentions) * factor;
+            return diff !== 0 ? diff : a.item.date < b.item.date ? 1 : -1;
+          }
+          if (sortBy === 'domain') {
+            if (!a.sortDomain && !b.sortDomain) return a.sortTitle.localeCompare(b.sortTitle);
+            if (!a.sortDomain) return 1;
+            if (!b.sortDomain) return -1;
+            const cmp = a.sortDomain.localeCompare(b.sortDomain) * factor;
+            return cmp !== 0 ? cmp : a.sortTitle.localeCompare(b.sortTitle);
+          }
+          // resource
+          return a.sortTitle.localeCompare(b.sortTitle) * factor;
+        });
       }
 
       function computeAndRender(resetLimit = true) {
@@ -1112,10 +1410,11 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
         const matched = [];
         for (const entry of preparedItems) {
           const item = entry.item;
+          if (!includeReview && item.state !== 'ok') continue;
           if (activeTrack !== 'all' && String(item.trackIndex) !== activeTrack) continue;
           if (onlyEssentials && !item.essential) continue;
+          if (activeType !== 'all' && item.resourceType !== activeType) continue;
           if (activeTag && !entry.tagKeys.has(activeTag)) continue;
-          if (activeFormat !== 'all' && !(item.formats || []).includes(activeFormat)) continue;
           if (activeYear !== 'all' && item.year !== activeYear) continue;
 
           if (tokens.length > 0) {
@@ -1129,23 +1428,60 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
             if (!ok) continue;
           }
 
-          matched.push(item);
+          matched.push(entry);
         }
 
-        filteredItems = matched;
+        filteredEntries = sortEntries(matched);
         renderResults();
+      }
+
+      function exportFilteredCsv() {
+        const csvEscape = (val) => {
+          const s = String(val ?? '');
+          return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+        };
+
+        const header = ['Recurso', 'URL', 'Tipo', 'Trilha', 'Tags', 'Dominio', 'Mencoes', 'Data', 'Estado'];
+        const rows = [header.map(csvEscape).join(',')];
+
+        for (const { item } of filteredEntries) {
+          const rawUrl = item.links[0] || item.canonicalUrl || '';
+          const row = [
+            item.resourceTitle,
+            rawUrl ? toHref(rawUrl) : '',
+            item.resourceType,
+            item.trackName,
+            (item.displayTags || []).slice(0, 3).join('; '),
+            item.domain || '',
+            item.mentions,
+            item.date,
+            item.state,
+          ];
+          rows.push(row.map(csvEscape).join(','));
+        }
+
+        const csvContent = `\uFEFF${rows.join('\r\n')}\r\n`;
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'roadmaps-simulacao.csv';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
       }
 
       function openItemDialog(id) {
         const item = itemsById.get(String(id));
         if (!item || !dialog) return;
 
-        if (dialogTrack) dialogTrack.textContent = item.trackName || '';
+        if (dialogTrack) dialogTrack.textContent = `${item.trackName} · ${item.resourceType}`;
         if (dialogMetaLine) {
-          dialogMetaLine.textContent =
-            item.mentions > 1
-              ? `${item.date} · ${item.mentions} menções no @simulacao`
-              : item.date || '';
+          const metaParts = [item.date];
+          if (item.mentions > 1) metaParts.push(`${item.mentions} menções no @simulacao`);
+          if (item.state === 'review') metaParts.push('em revisão');
+          dialogMetaLine.textContent = metaParts.filter(Boolean).join(' · ');
         }
         if (dialogTitle) dialogTitle.textContent = item.title || '';
 
@@ -1228,14 +1564,6 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
           return;
         }
 
-        const formatBtn = event.target?.closest?.('[data-format-btn]');
-        if (formatBtn) {
-          activeFormat = formatBtn.dataset.formatBtn || 'all';
-          setChipStyles(formatButtons, activeFormat, 'formatBtn');
-          computeAndRender(true);
-          return;
-        }
-
         const yearBtn = event.target?.closest?.('[data-year-btn]');
         if (yearBtn) {
           activeYear = yearBtn.dataset.yearBtn || 'all';
@@ -1255,11 +1583,42 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
           return;
         }
 
+        const sortBtn = event.target?.closest?.('[data-sort-key]');
+        if (sortBtn) {
+          const key = sortBtn.dataset.sortKey;
+          if (sortBy === key) {
+            sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+          } else {
+            sortBy = key;
+            sortDir = key === 'mentions' ? 'desc' : 'asc';
+          }
+          filteredEntries = sortEntries(filteredEntries);
+          renderResults();
+          return;
+        }
+
         const openTrigger = event.target?.closest?.('[data-open-id]');
         if (openTrigger) {
           openItemDialog(openTrigger.dataset.openId);
         }
       });
+
+      if (typeSelect) {
+        typeSelect.addEventListener('change', () => {
+          activeType = typeSelect.value || 'all';
+          computeAndRender(true);
+        });
+      }
+
+      if (trackSelect) {
+        trackSelect.addEventListener('change', () => {
+          activeTrack = trackSelect.value || 'all';
+          const found = tracks.find((t) => String(t.index) === activeTrack);
+          activeTrackName = found ? found.name : '';
+          updateTrackStyles();
+          computeAndRender(true);
+        });
+      }
 
       if (essentialsBtn) {
         essentialsBtn.addEventListener('click', () => {
@@ -1267,6 +1626,17 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
           updateEssentialsStyle();
           computeAndRender(true);
         });
+      }
+
+      if (reviewToggle) {
+        reviewToggle.addEventListener('change', () => {
+          includeReview = Boolean(reviewToggle.checked);
+          computeAndRender(true);
+        });
+      }
+
+      if (exportCsvBtn) {
+        exportCsvBtn.addEventListener('click', exportFilteredCsv);
       }
 
       if (searchInput) {
@@ -1293,15 +1663,20 @@ const serializedTracks = JSON.stringify(tracks).replace(/</g, '\\u003c');
           activeTrackName = '';
           activeTag = '';
           activeTagLabel = '';
-          activeFormat = 'all';
+          activeType = 'all';
           activeYear = 'all';
           onlyEssentials = false;
+          includeReview = false;
+          sortBy = 'date';
+          sortDir = 'desc';
           query = '';
           if (searchInput) searchInput.value = '';
+          if (typeSelect) typeSelect.value = 'all';
+          if (trackSelect) trackSelect.value = 'all';
+          if (reviewToggle) reviewToggle.checked = false;
           updateTrackStyles();
           updateTagIndicator();
           updateEssentialsStyle();
-          setChipStyles(formatButtons, activeFormat, 'formatBtn');
           setChipStyles(yearButtons, activeYear, 'yearBtn');
           computeAndRender(true);
         });
