@@ -89,7 +89,7 @@
     "colTags": "Tags",
     "colDomain": "Domain",
     "colMentions": "Mentions",
-    "csvHeaders": ["Resource", "URL", "Type", "Track", "Tags", "Domain", "Mentions", "Date", "State"],
+    "csvHeaders": ["Resource", "URL", "Type", "Track", "Tags", "Domain", "Mentions"],
     "legendTrack": "Track",
     "legendTag": "Tag (3+ items)",
     "legendItem": "Item",

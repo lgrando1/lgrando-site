@@ -1810,17 +1810,72 @@ const serializedRoadmapsI18n = JSON.stringify(roadmapsI18n).replace(/</g, '\\u00
           return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
         };
 
-        const header = Array.isArray(d.csvHeaders)
-          ? d.csvHeaders
-          : ['Recurso', 'URL', 'Tipo', 'Trilha', 'Tags', 'Dominio', 'Mencoes', 'Data', 'Estado'];
-        const rows = [header.map(csvEscape).join(',')];
+        const getCanonicalKey = (item) => {
+          const raw = String(item.canonicalUrl || item.links?.[0] || '').trim().toLowerCase();
+          if (!raw) return `id:${item.id}`;
+          return raw
+            .replace(/^https?:\/\//, '')
+            .replace(/^www\./, '')
+            .replace(/\/+$/, '');
+        };
+
+        const deduped = [];
+        const byKey = new Map();
 
         for (const { item } of filteredEntries) {
+          const key = getCanonicalKey(item);
+          const itemTags = (item.tags || []).filter((tg) => normalize(tg) !== '#simulacao');
+          const existing = byKey.get(key);
+
+          if (!existing) {
+            const tagKeys = new Set();
+            const mergedTags = [];
+            for (const tg of itemTags) {
+              const tk = normalize(tg);
+              if (!tk || tagKeys.has(tk)) continue;
+              tagKeys.add(tk);
+              mergedTags.push(tg);
+            }
+            const group = {
+              item,
+              latestDate: item.date || '',
+              count: 1,
+              mentions: item.mentions || 1,
+              tags: mergedTags,
+              tagKeys,
+            };
+            byKey.set(key, group);
+            deduped.push(group);
+          } else {
+            existing.count += 1;
+            existing.mentions = Math.max(existing.mentions, item.mentions || 1, existing.count);
+            for (const tg of itemTags) {
+              const tk = normalize(tg);
+              if (!tk || existing.tagKeys.has(tk)) continue;
+              existing.tagKeys.add(tk);
+              existing.tags.push(tg);
+            }
+            const isBetterState = existing.item.state !== 'ok' && item.state === 'ok';
+            const isSameOrBetterState = !(existing.item.state === 'ok' && item.state !== 'ok');
+            const isNewer = (item.date || '') > existing.latestDate;
+            if (isBetterState || (isSameOrBetterState && isNewer)) {
+              existing.latestDate = item.date || existing.latestDate;
+              existing.item = item;
+            }
+          }
+        }
+
+        const header = Array.isArray(d.csvHeaders)
+          ? d.csvHeaders
+          : ['Recurso', 'URL', 'Tipo', 'Trilha', 'Tags', 'Dominio', 'Mencoes'];
+        const rows = [header.map(csvEscape).join(',')];
+
+        for (const group of deduped) {
+          const item = group.item;
           const rawUrl = item.links[0] || item.canonicalUrl || '';
-          const realTags = (item.displayTags || []).slice(0, 3);
           const csvTags =
-            realTags.length > 0
-              ? realTags.join('; ')
+            group.tags.length > 0
+              ? group.tags.join('; ')
               : useTagFallback
                 ? getFallbackTags(item).join('; ')
                 : '';
@@ -1831,9 +1886,7 @@ const serializedRoadmapsI18n = JSON.stringify(roadmapsI18n).replace(/</g, '\\u00
             getTrackLabel(item.trackName),
             csvTags,
             item.domain || '',
-            item.mentions,
-            item.date,
-            item.state,
+            group.mentions,
           ];
           rows.push(row.map(csvEscape).join(','));
         }
