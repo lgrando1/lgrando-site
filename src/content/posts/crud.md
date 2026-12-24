@@ -310,3 +310,9 @@ O vídeo abaixo é um exemplo desta aplicação:
 ## Referências
 
 **MySQL Tutorial.** Disponível em: <https://www.w3schools.com/mysql/default.asp>. Acesso em: 7 out. 2024.
+
+---
+
+## Continuação
+
+Se você já domina criação de tabelas e operações básicas de CRUD, avance para a [Parte 2 — SQL na Prática: Do SELECT Básico aos JOINs e Pegadinhas de NULL no PostgreSQL](/post/sql-pratica-parte-2-joins-null-postgresql/), com um laboratório completo testado no PostgreSQL (via DBeaver) cobrindo filtros, tratamento de `NULL`, `CASE WHEN`, `INNER JOIN`, `LEFT JOIN`, anti-join e agregação com `COUNT(coluna)`.
