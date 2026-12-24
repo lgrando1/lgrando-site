@@ -15,9 +15,9 @@ tags:
 - banco-de-dados
 ---
 
-Na [Parte 1 sobre CRUD básico](/post/crud/), vimos como criar bancos, definir tabelas e executar `INSERT`, `SELECT`, `UPDATE` e `DELETE` em uma tabela. No trabalho real, os dados ficam em várias tabelas relacionadas e costumam ter valores ausentes (`NULL`).
+Na [Parte 1 sobre CRUD básico](/post/crud/), vimos como criar bancos, definir tabelas e executar `INSERT`, `SELECT`, `UPDATE` e `DELETE` em uma tabela usando **MySQL**. No trabalho real, os dados ficam em várias tabelas relacionadas e costumam ter valores ausentes (`NULL`).
 
-Este laboratório foi montado e testado no **PostgreSQL** via **DBeaver**. Ele funciona como continuação direta da Parte 1 e como guia de consulta rápida. O script cobre:
+Esta Parte 2 muda para o **PostgreSQL** (testado via **DBeaver**), por isso recursos próprios dele como `ILIKE` e `IS DISTINCT FROM` aparecem no script. O laboratório funciona como continuação direta da Parte 1 e como guia de consulta rápida. O script cobre:
 
 - Filtros e ordenação com `WHERE`, `IN`, `BETWEEN`, `ILIKE`, `DISTINCT` e `ORDER BY`;
 - Lógica condicional na consulta com `CASE WHEN`;
@@ -127,6 +127,8 @@ INSERT INTO pedidos (id_pedido, id_cliente, valor, status) VALUES
 
 As consultas `[1]` a `[9]` cobrem a leitura diária em uma única tabela, com foco em comparações seguras com `NULL` e classificação condicional.
 
+*Consultas sem `ORDER BY` não garantem ordem fixa das linhas no PostgreSQL; os resultados abaixo refletem os valores da carga inicial do laboratório.*
+
 ### Filtros básicos, `IS NULL` e ordenação (`[1]`–`[3]`)
 
 ```sql
@@ -158,6 +160,27 @@ WHERE p.status = 'pago'
 ORDER BY p.valor ASC;
 ```
 
+**[1] `WHERE c.cidade IS NULL` (1 linha)**
+
+| nome | cidade |
+| :--- | :--- |
+| Carla | `NULL` |
+
+**[2] `status = 'pago' ORDER BY valor DESC` (3 linhas)**
+
+| id_pedido | id_cliente | valor | status |
+| :--- | :--- | :--- | :--- |
+| 104 | 3 | 500.00 | pago |
+| 102 | 1 | 300.00 | pago |
+| 101 | 1 | 150.00 | pago |
+
+**[3] `status = 'pago' AND valor > 200.00 ORDER BY valor ASC` (2 linhas)**
+
+| id_pedido | valor |
+| :--- | :--- |
+| 102 | 300.00 |
+| 104 | 500.00 |
+
 ### Listas (`IN`), busca textual (`ILIKE`) e intervalos (`BETWEEN`) (`[4]`–`[6]`)
 
 ```sql
@@ -181,6 +204,28 @@ SELECT p.id_pedido, p.valor
 FROM pedidos p
 WHERE p.valor BETWEEN 150.00 AND 350.00;
 ```
+
+**[4] `WHERE c.cidade IN ('Campinas', 'Piracicaba')` (3 linhas)**
+
+| id_cliente | nome | cidade |
+| :--- | :--- | :--- |
+| 1 | Ana | Piracicaba |
+| 2 | Bruno | Campinas |
+| 4 | Diego | Piracicaba |
+
+**[5] `WHERE c.nome ILIKE 'a%'` (1 linha)**
+
+| nome | cidade |
+| :--- | :--- |
+| Ana | Piracicaba |
+
+**[6] `WHERE p.valor BETWEEN 150.00 AND 350.00` (3 linhas)**
+
+| id_pedido | valor |
+| :--- | :--- |
+| 101 | 150.00 |
+| 102 | 300.00 |
+| 103 | 200.00 |
 
 ### Pegadinha do `<>` com `NULL`, `DISTINCT` e `CASE WHEN` (`[7]`–`[9]`)
 
@@ -214,6 +259,32 @@ SELECT
     END AS faixa
 FROM pedidos p;
 ```
+
+**[7] `WHERE c.cidade <> 'Piracicaba' OR c.cidade IS NULL` (2 linhas)**
+
+| id_cliente | nome | cidade |
+| :--- | :--- | :--- |
+| 2 | Bruno | Campinas |
+| 3 | Carla | `NULL` |
+
+*Sem `OR c.cidade IS NULL`, apenas `Bruno` apareceria.*
+
+**[8] `SELECT DISTINCT c.cidade` (3 linhas)**
+
+| cidade |
+| :--- |
+| Campinas |
+| Piracicaba |
+| `NULL` |
+
+**[9] `CASE WHEN` — coluna calculada `faixa` (4 linhas)**
+
+| id_pedido | valor | faixa |
+| :--- | :--- | :--- |
+| 101 | 150.00 | baixo |
+| 102 | 300.00 | medio |
+| 103 | 200.00 | medio |
+| 104 | 500.00 | alto |
 
 ---
 
@@ -265,6 +336,31 @@ LEFT JOIN pedidos p
 WHERE p.id_pedido IS NULL;
 ```
 
+**[10] `INNER JOIN` (4 linhas — Diego fica de fora)**
+
+| nome | id_pedido | valor |
+| :--- | :--- | :--- |
+| Ana | 101 | 150.00 |
+| Ana | 102 | 300.00 |
+| Bruno | 103 | 200.00 |
+| Carla | 104 | 500.00 |
+
+**[11] `LEFT JOIN` (5 linhas — Diego entra com `NULL`)**
+
+| nome | id_pedido | valor |
+| :--- | :--- | :--- |
+| Ana | 101 | 150.00 |
+| Ana | 102 | 300.00 |
+| Bruno | 103 | 200.00 |
+| Carla | 104 | 500.00 |
+| Diego | `NULL` | `NULL` |
+
+**[12] Anti-join (`LEFT JOIN` + `WHERE p.id_pedido IS NULL`) (1 linha)**
+
+| nome | id_pedido | valor |
+| :--- | :--- | :--- |
+| Diego | `NULL` | `NULL` |
+
 ### `LEFT JOIN` + filtro no `ON` + `COUNT(coluna)` (`[13]`)
 
 Esta consulta junta as pegadinhas 2 e 3 no mesmo cenário: queremos listar **todos os 4 clientes** com a quantidade de pedidos pagos (`Ana = 2`, `Bruno = 0`, `Carla = 1`, `Diego = 0`).
@@ -287,6 +383,24 @@ LEFT JOIN pedidos p
 GROUP BY c.id_cliente, c.nome
 ORDER BY c.id_cliente;
 ```
+
+**[13] `LEFT JOIN` + filtro no `ON` + `COUNT(p.id_pedido)` (4 linhas)**
+
+| nome | qtd_pagos |
+| :--- | :--- |
+| Ana | 2 |
+| Bruno | 0 |
+| Carla | 1 |
+| Diego | 0 |
+
+**Comparação: `COUNT(p.id_pedido)` vs. `COUNT(*)` (coluna extra apenas ilustrativa)**
+
+| nome | `COUNT(p.id_pedido)` (correto) | `COUNT(*)` (pegadinha) |
+| :--- | :--- | :--- |
+| Ana | 2 | 2 |
+| Bruno | 0 | 1 |
+| Carla | 1 | 1 |
+| Diego | 0 | 1 |
 
 ---
 
