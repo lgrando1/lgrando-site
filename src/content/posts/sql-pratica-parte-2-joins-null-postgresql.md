@@ -384,6 +384,21 @@ GROUP BY c.id_cliente, c.nome
 ORDER BY c.id_cliente;
 ```
 
+<figure class="my-6 border border-linha bg-papel-ficha p-2">
+  <img
+    src="/images/dbeaver-postgresql-left-join-count-coluna.webp"
+    alt="Consulta SQL [13] no DBeaver com LEFT JOIN, filtro no ON e COUNT(p.id_pedido) no PostgreSQL, exibindo Ana (2), Bruno (0), Carla (1) e Diego (0)."
+    width="1920"
+    height="1037"
+    loading="lazy"
+    decoding="async"
+    style="margin: 0;"
+  />
+  <figcaption class="mt-2 px-1 font-mono text-xs text-tinta-suave">
+    Execução da consulta [13] no DBeaver: filtro <code>p.status = 'pago'</code> no <code>ON</code> e <code>COUNT(p.id_pedido)</code> preservando Bruno e Diego com resultado 0.
+  </figcaption>
+</figure>
+
 **[13] `LEFT JOIN` + filtro no `ON` + `COUNT(p.id_pedido)` (4 linhas)**
 
 | nome | qtd_pagos |
