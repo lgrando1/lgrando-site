@@ -115,8 +115,8 @@ export const site = {
     },
     {
       label: 'Instagram',
-      handle: '@profdrlgrando',
-      url: 'https://www.instagram.com/profdrlgrando/',
+      handle: '@lgrando.com.br',
+      url: 'https://www.instagram.com/lgrando.com.br/',
       external: true,
     },
   ] satisfies ProfileLink[],
