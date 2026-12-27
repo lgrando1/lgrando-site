@@ -1,5 +1,5 @@
 ---
-title: 'Do Caos à Análise: Normalização (1FN a 3FN), CTEs e Window Functions no PostgreSQL'
+title: 'Normalização (1FN a 3FN), CTEs e Window Functions no PostgreSQL'
 slug: sql-pratica-parte-3-normalizacao-ctes-window-functions
 date: '2026-12-27'
 lang: pt-BR
@@ -101,6 +101,21 @@ CREATE TABLE itens_pedido (
     PRIMARY KEY (id_pedido, id_produto)
 );
 ```
+
+<figure class="my-6 border border-linha bg-papel-ficha p-2">
+  <img
+    src="/images/dbeaver-postgresql-normalizacao-3fn-er.webp"
+    alt="Diagrama ER no DBeaver comparando as 6 tabelas normalizadas em 3FN (itens_pedido, produtos, pedidos_norm, clientes_norm, cliente_telefones e ceps) com a tabela isolada pedidos_baguncados."
+    width="595"
+    height="278"
+    loading="lazy"
+    decoding="async"
+    style="margin: 0 auto;"
+  />
+  <figcaption class="mt-2 px-1 font-mono text-xs text-tinta-suave">
+    Diagrama ER no DBeaver: as 6 tabelas normalizadas em 3FN conectadas por chaves estrangeiras à esquerda e a tabela original <code>pedidos_baguncados</code> isolada à direita.
+  </figcaption>
+</figure>
 
 Em seguida, populamos as tabelas normalizadas com `ON CONFLICT ... DO NOTHING` para permitir reexecuções seguras:
 
@@ -234,6 +249,21 @@ FROM resumo_pedidos
 ORDER BY id_pedido;
 ```
 
+<figure class="my-6 border border-linha bg-papel-ficha p-2">
+  <img
+    src="/images/dbeaver-postgresql-cte-window-functions-lag.webp"
+    alt="Execução no DBeaver da CTE resumo_pedidos com ROW_NUMBER, RANK, DENSE_RANK por cidade e LAG, exibindo os 7 pedidos com valor_total, pos_row, pos_rank, pos_dense e valor_anterior."
+    width="1124"
+    height="726"
+    loading="lazy"
+    decoding="async"
+    style="margin: 0;"
+  />
+  <figcaption class="mt-2 px-1 font-mono text-xs text-tinta-suave">
+    Resultado da consulta no DBeaver: <code>ROW_NUMBER()</code>, <code>RANK()</code>, <code>DENSE_RANK()</code> particionado por <code>cidade</code> e <code>LAG()</code> trazendo <code>valor_anterior</code> (com <code>NULL</code> na primeira linha).
+  </figcaption>
+</figure>
+
 | Função | Comportamento |
 | :--- | :--- |
 | **`ROW_NUMBER()`** | Numera em sequência (`1, 2, 3...`), mesmo quando há empate de valor. |
@@ -244,3 +274,5 @@ ORDER BY id_pedido;
 ### Próximo passo prático
 
 Experimente ajustar a última consulta para calcular uma coluna `diferenca_anterior` fora da CTE, fazendo `valor_total - valor_anterior`, ou usar `LEAD()` para comparar cada pedido com o seguinte.
+
+> **Nota de transparência:** o cenário de normalização, as consultas SQL e os testes no PostgreSQL (via DBeaver) foram desenvolvidos e validados pelo autor. Ferramentas de IA generativa apoiaram na organização das seções, na revisão de clareza do texto e na preparação técnica para publicação, com conferência final do autor.
