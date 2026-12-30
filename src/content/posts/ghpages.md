@@ -138,3 +138,9 @@ Pronto, o [site](https://proflgrando.github.io/CursoWEB) está acessível:
 **Configurar uma fonte de publicação para o site do GitHub Pages.** GitHub Docs. Disponível em: <https://docs.github.com/pt/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site>. Acesso em: 7 out. 2024.
 
 Sucesso a todos!
+
+---
+
+### Próximos passos
+
+Quer ir além e gerar um portfólio acadêmico completo a partir do seu Currículo Lattes usando IA? Veja o passo a passo em [Como transformar seu Currículo Lattes em um portfólio gratuito com Google Antigravity e Vercel](/post/lattes-antigravity-vercel/).

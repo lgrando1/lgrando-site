@@ -29,33 +29,10 @@ Você pode conferir o resultado final gerado exatamente com este passo a passo e
 
 ## TL;DR — A receita de bolo em um fluxograma
 
-```text
-[1. Preparar ambiente]   Instalar Git + GitHub CLI (gh) + Google Antigravity
-          │
-          ▼
-[2. Criar repositório]   Criar repo no GitHub + abrir branch de segurança (checkpoint)
-          │
-          ▼
-[3. Blindar privacidade] Criar .gitignore (ignora o CV) + AGENTS.md (regras)
-          │
-          ▼
-[4. Preparar currículo]  Baixar curriculo.xml (ou usar cv.pdf / cv.docx) na pasta
-          │
-          ▼
-[5. Gerar o portfólio]   Abrir pasta no Antigravity + rodar prompt (HTML/CSS/JS)
-          │
-          ▼
-[6. Testar localmente]   Abrir index.html no navegador + conferir dados e links
-          │
-          ▼
-[7. Subir no GitHub]     git commit + push + merge do Pull Request na branch main
-          │
-          ▼
-[8. Publicar grátis]     Importar repositório na Vercel (ou ativar GitHub Pages)
-          │
-          ▼
-   [Portfólio no ar!]
-```
+<figure class="my-6 border border-linha bg-papel-ficha p-2">
+  <img src="/post/lattes-antigravity-vercel/fluxograma.png" alt="Fluxograma completo em 8 passos: do Currículo Lattes ao portfólio publicado gratuitamente na Vercel ou GitHub Pages" width="2688" height="1512" loading="lazy" decoding="async" style="margin: 0 auto;" />
+  <figcaption class="mt-2 px-1 font-mono text-xs text-tinta-suave">Visão geral do fluxo de trabalho completo em 8 passos: preparação do ambiente, blindagem de privacidade, geração com Antigravity e publicação gratuita.</figcaption>
+</figure>
 
 ---
 
@@ -97,7 +74,10 @@ gh auth login
 
 Selecione a sequência: **GitHub.com → HTTPS → Yes (Authenticate Git) → Login with a web browser**. O terminal exibirá um código de confirmação para você colar no navegador.
 
-![Terminal com GitHub CLI instalado e autenticado](/post/lattes-antigravity-vercel/001.png)
+<figure class="my-6 border border-linha bg-papel-ficha p-2">
+  <img src="/post/lattes-antigravity-vercel/001.png" alt="Terminal com GitHub CLI instalado e autenticado" width="823" height="575" loading="lazy" decoding="async" style="margin: 0 auto;" />
+  <figcaption class="mt-2 px-1 font-mono text-xs text-tinta-suave">Instalação do GitHub CLI (<code>gh</code>) e autenticação concluída via navegador no terminal.</figcaption>
+</figure>
 
 ---
 
@@ -105,7 +85,10 @@ Selecione a sequência: **GitHub.com → HTTPS → Yes (Authenticate Git) → Lo
 
 Baixe o instalador oficial do **Google Antigravity** para o seu sistema operacional. Em distribuições baseadas em Debian/Ubuntu (como Pop!_OS), a opção recomendada é instalar via repositório APT oficial (copiando o bloco de comandos da página de download) ou via pacote `.deb`/`.AppImage`. No Windows, basta executar o instalador padrão.
 
-![Tela inicial de boas-vindas do Google Antigravity com opção Continue with Google](/post/lattes-antigravity-vercel/002.png)
+<figure class="my-6 border border-linha bg-papel-ficha p-2">
+  <img src="/post/lattes-antigravity-vercel/002.png" alt="Tela inicial de boas-vindas do Google Antigravity com opção Continue with Google" width="1917" height="989" loading="lazy" decoding="async" style="margin: 0 auto;" />
+  <figcaption class="mt-2 px-1 font-mono text-xs text-tinta-suave">Tela inicial do Google Antigravity após a instalação, pronta para login com conta Google.</figcaption>
+</figure>
 
 Ao abrir o aplicativo pela primeira vez:
 
@@ -115,7 +98,10 @@ Ao abrir o aplicativo pela primeira vez:
 
 > **Nota sobre o plano gratuito:** no print abaixo aparece o plano *Google AI Pro* porque a conta utilizada possui assinatura ativa. Se você usar uma **conta Google gratuita**, a tela exibirá o plano pessoal gratuito, mas o fluxo e o resultado são exatamente os mesmos — criar um portfólio em HTML/CSS/JS puro cabe com folga na cota gratuita.
 
-![Tela Select plan do Google Antigravity](/post/lattes-antigravity-vercel/003.png)
+<figure class="my-6 border border-linha bg-papel-ficha p-2">
+  <img src="/post/lattes-antigravity-vercel/003.png" alt="Tela Select plan do Google Antigravity" width="1390" height="886" loading="lazy" decoding="async" style="margin: 0 auto;" />
+  <figcaption class="mt-2 px-1 font-mono text-xs text-tinta-suave">Tela <strong>Select plan</strong> exibida no primeiro acesso ao Google Antigravity.</figcaption>
+</figure>
 
 ---
 
@@ -139,28 +125,31 @@ Antes de colocar o currículo na pasta ou acionar qualquer agente de IA, vamos c
 Você pode criar o `.gitignore` e o `AGENTS.md` de duas formas:
 
 **Opção A — Manualmente (mais fácil no Windows ou sem terminal):**
+
 1. Abra a pasta `portfolio-demo` no seu gerenciador de arquivos.
+
 2. Crie um arquivo de texto comum (usando o Bloco de Notas, Mousepad, VS Code ou qualquer editor simples) com o nome exato **`.gitignore`** e cole o conteúdo abaixo:
 
-```text
-curriculo.xml
-cv.pdf
-cv.docx
-curriculo.txt
-```
+   ```text
+   curriculo.xml
+   cv.pdf
+   cv.docx
+   curriculo.txt
+   ```
 
 3. Crie um segundo arquivo de texto na mesma pasta com o nome exato **`AGENTS.md`** (atenção às letras maiúsculas e à extensão `.md`) e cole este conteúdo:
 
-```markdown
-# Regras do Projeto
-- Stack: apenas HTML5, CSS3 e JavaScript puro (sem frameworks, sem Astro, sem Node/npm, sem build).
-- Hospedagem: estática na raiz `/`.
-- Idioma: Português do Brasil (`pt-BR`).
-- Privacidade: nunca incluir CPF, RG, telefone pessoal ou endereço residencial presentes no currículo.
-- Arquivos finais: `index.html`, `style.css` e `script.js`.
-```
+   ```markdown
+   # Regras do Projeto
+   - Stack: apenas HTML5, CSS3 e JavaScript puro (sem frameworks, sem Astro, sem Node/npm, sem build).
+   - Hospedagem: estática na raiz `/`.
+   - Idioma: Português do Brasil (`pt-BR`).
+   - Privacidade: nunca incluir CPF, RG, telefone pessoal ou endereço residencial presentes no currículo.
+   - Arquivos finais: `index.html`, `style.css` e `script.js`.
+   ```
 
 **Opção B — Direto pelo terminal (Linux, macOS ou Git Bash):**
+
 Se preferir fazer tudo em um único bloco no terminal (já criando a branch de segurança):
 
 ```bash
@@ -213,9 +202,15 @@ Para baixar o XML do Lattes:
 2. No menu superior, clique em **Exportar** → selecione **XML** → clique em **Confirmar**.
 3. Descompacte o `.zip` baixado, renomeie o arquivo para `curriculo.xml` e mova-o para dentro de `~/portfolio-demo`.
 
-![Tela de exportação XML na Plataforma Lattes](/post/lattes-antigravity-vercel/004.png)
+<figure class="my-6 border border-linha bg-papel-ficha p-2">
+  <img src="/post/lattes-antigravity-vercel/004.png" alt="Tela de exportação XML na Plataforma Lattes" width="1196" height="805" loading="lazy" decoding="async" style="margin: 0 auto;" />
+  <figcaption class="mt-2 px-1 font-mono text-xs text-tinta-suave">Janela de exportação da Plataforma Lattes com o formato XML selecionado.</figcaption>
+</figure>
 
-![Pasta portfolio-demo com AGENTS.md, curriculo.xml e README.md](/post/lattes-antigravity-vercel/005.png)
+<figure class="my-6 border border-linha bg-papel-ficha p-2">
+  <img src="/post/lattes-antigravity-vercel/005.png" alt="Pasta portfolio-demo com AGENTS.md, curriculo.xml e README.md" width="1310" height="537" loading="lazy" decoding="async" style="margin: 0 auto;" />
+  <figcaption class="mt-2 px-1 font-mono text-xs text-tinta-suave">Extração do arquivo XML do Lattes para a pasta <code>portfolio-demo</code> ao lado de <code>AGENTS.md</code> e <code>README.md</code>.</figcaption>
+</figure>
 
 Antes de avançar, confirme no terminal que o Git está ignorando o arquivo do seu currículo:
 
@@ -234,9 +229,15 @@ Na tela inicial do Google Antigravity, não há um botão clássico *Open Folder
 1. Na caixa de prompt na parte inferior, clique em **`Sem projeto ⌄`** → **`Novo projeto`** e selecione a pasta `portfolio-demo`.
 2. *(Opcional)* No canto inferior direito da caixa de texto, clique no ícone de escudo (**Permissões locais**) se quiser trocar de **Automático** para **Solicitar revisão** e aprovar manualmente cada ação do agente.
 
-![Seleção de projeto na barra inferior do Google Antigravity](/post/lattes-antigravity-vercel/006.png)
+<figure class="my-6 border border-linha bg-papel-ficha p-2">
+  <img src="/post/lattes-antigravity-vercel/006.png" alt="Seleção de projeto na barra inferior do Google Antigravity" width="1398" height="913" loading="lazy" decoding="async" style="margin: 0 auto;" />
+  <figcaption class="mt-2 px-1 font-mono text-xs text-tinta-suave">Menu <strong>Sem projeto</strong> na barra inferior do Antigravity para adicionar a pasta <code>portfolio-demo</code>.</figcaption>
+</figure>
 
-![Opções de permissões locais no Google Antigravity](/post/lattes-antigravity-vercel/007.png)
+<figure class="my-6 border border-linha bg-papel-ficha p-2">
+  <img src="/post/lattes-antigravity-vercel/007.png" alt="Opções de permissões locais no Google Antigravity" width="1398" height="913" loading="lazy" decoding="async" style="margin: 0 auto;" />
+  <figcaption class="mt-2 px-1 font-mono text-xs text-tinta-suave">Menu de permissões locais exibindo os modos <strong>Solicitar revisão</strong>, <strong>Automático</strong> e <strong>Turbo</strong>.</figcaption>
+</figure>
 
 Com o projeto selecionado, cole o prompt abaixo e envie *(se estiver usando PDF ou Word, troque `@curriculo.xml` por `@cv.pdf` ou `@cv.docx`)*:
 
@@ -266,9 +267,15 @@ Requisitos:
 
 O agente vai ler o `AGENTS.md`, extrair os dados públicos do currículo, gerar os três arquivos e rodar validações de estrutura e privacidade.
 
-![Execução do prompt no Google Antigravity](/post/lattes-antigravity-vercel/008.png)
+<figure class="my-6 border border-linha bg-papel-ficha p-2">
+  <img src="/post/lattes-antigravity-vercel/008.png" alt="Execução do prompt no Google Antigravity" width="1398" height="899" loading="lazy" decoding="async" style="margin: 0 auto;" />
+  <figcaption class="mt-2 px-1 font-mono text-xs text-tinta-suave">Agente do Antigravity lendo <code>AGENTS.md</code> e <code>curriculo.xml</code> para gerar os arquivos do portfólio.</figcaption>
+</figure>
 
-![Resumo final do Antigravity com os arquivos gerados](/post/lattes-antigravity-vercel/009.png)
+<figure class="my-6 border border-linha bg-papel-ficha p-2">
+  <img src="/post/lattes-antigravity-vercel/009.png" alt="Resumo final do Antigravity com os arquivos gerados" width="1894" height="898" loading="lazy" decoding="async" style="margin: 0 auto;" />
+  <figcaption class="mt-2 px-1 font-mono text-xs text-tinta-suave">Resumo final das verificações realizadas pelo Antigravity e pasta local com <code>index.html</code>, <code>style.css</code> e <code>script.js</code>.</figcaption>
+</figure>
 
 ---
 
@@ -277,11 +284,15 @@ O agente vai ler o `AGENTS.md`, extrair os dados públicos do currículo, gerar 
 Como o site não usa servidor nem etapa de build, basta abrir o `index.html` diretamente no navegador (com duplo clique no gerenciador de arquivos ou, no Linux, rodando `xdg-open index.html` no terminal).
 
 Confira três pontos importantes:
+
 1. Se nenhum dado sensível (CPF, endereço, telefone pessoal) apareceu no texto;
 2. Se os links externos (Lattes, ORCID, LinkedIn, GitHub, DOIs) estão corretos;
 3. Se o botão de modo claro/escuro e o layout em tela estreita (celular) estão funcionando bem.
 
-![Portfólio acadêmico aberto localmente no navegador](/post/lattes-antigravity-vercel/010.png)
+<figure class="my-6 border border-linha bg-papel-ficha p-2">
+  <img src="/post/lattes-antigravity-vercel/010.png" alt="Portfólio acadêmico aberto localmente no navegador" width="1894" height="898" loading="lazy" decoding="async" style="margin: 0 auto;" />
+  <figcaption class="mt-2 px-1 font-mono text-xs text-tinta-suave">Portfólio acadêmico aberto diretamente no navegador via <code>file://</code> antes do envio ao GitHub.</figcaption>
+</figure>
 
 ---
 
@@ -301,7 +312,10 @@ git commit -m "feat: portfólio acadêmico em HTML puro criado com Antigravity"
 git push -u origin HEAD
 ```
 
-![Terminal exibindo git status, commit e push](/post/lattes-antigravity-vercel/011.png)
+<figure class="my-6 border border-linha bg-papel-ficha p-2">
+  <img src="/post/lattes-antigravity-vercel/011.png" alt="Terminal exibindo git status, commit e push" width="1102" height="528" loading="lazy" decoding="async" style="margin: 0 auto;" />
+  <figcaption class="mt-2 px-1 font-mono text-xs text-tinta-suave">Conferência com <code>git status --short</code> seguida de commit e push na branch de checkpoint.</figcaption>
+</figure>
 
 Agora leve os arquivos da branch de checkpoint para a branch principal `main` abrindo e mesclando o Pull Request diretamente pelo terminal:
 
@@ -311,7 +325,10 @@ gh pr create --fill && gh pr merge --merge --delete-branch
 
 Esse comando cria o Pull Request, aprova a mesclagem na `main` e apaga a branch temporária de checkpoint, deixando o repositório pronto para o deploy.
 
-![Terminal exibindo criação e merge do Pull Request](/post/lattes-antigravity-vercel/012.png)
+<figure class="my-6 border border-linha bg-papel-ficha p-2">
+  <img src="/post/lattes-antigravity-vercel/012.png" alt="Terminal exibindo criação e merge do Pull Request" width="1106" height="576" loading="lazy" decoding="async" style="margin: 0 auto;" />
+  <figcaption class="mt-2 px-1 font-mono text-xs text-tinta-suave">Criação e merge do Pull Request na branch <code>main</code> com remoção automática da branch temporária.</figcaption>
+</figure>
 
 ---
 
@@ -320,24 +337,71 @@ Esse comando cria o Pull Request, aprova a mesclagem na `main` e apaga a branch 
 Com os arquivos na branch `main` do GitHub, publicar na **Vercel** leva menos de dois minutos:
 
 1. Acesse [vercel.com](https://vercel.com), clique em **Sign Up** e escolha **Continue with GitHub**.
+
 2. No onboarding, selecione **Personal Projects** e o plano gratuito **Hobby**.
+
 3. Em **Import Git Repository**, clique em **Install** para conectar o aplicativo da Vercel ao seu GitHub. *(Dica: você pode autorizar todos os repositórios ou marcar **Only select repositories** e liberar apenas o `portfolio-demo`.)*
 
-![Tela de permissões da Vercel no GitHub](/post/lattes-antigravity-vercel/013.png)
+   <figure class="my-6 border border-linha bg-papel-ficha p-2">
+     <img src="/post/lattes-antigravity-vercel/013.png" alt="Tela de permissões da Vercel no GitHub" width="798" height="898" loading="lazy" decoding="async" style="margin: 0 auto;" />
+     <figcaption class="mt-2 px-1 font-mono text-xs text-tinta-suave">Tela de instalação e escolha de permissões do aplicativo da Vercel na conta GitHub.</figcaption>
+   </figure>
 
 4. Localize `portfolio-demo` na lista e clique em **Import**.
 
-![Importação do repositório portfolio-demo na Vercel](/post/lattes-antigravity-vercel/014.png)
+   <figure class="my-6 border border-linha bg-papel-ficha p-2">
+     <img src="/post/lattes-antigravity-vercel/014.png" alt="Importação do repositório portfolio-demo na Vercel" width="1249" height="834" loading="lazy" decoding="async" style="margin: 0 auto;" />
+     <figcaption class="mt-2 px-1 font-mono text-xs text-tinta-suave">Lista <strong>Import Git Repository</strong> na Vercel com o repositório <code>portfolio-demo</code> pronto para importação.</figcaption>
+   </figure>
 
 5. Na tela **New Project**, mantenha o *Application Preset* em **Other** (sem comandos de build) e clique em **Deploy**.
 
-![Configuração de novo projeto na Vercel com preset Other](/post/lattes-antigravity-vercel/015.png)
+   <figure class="my-6 border border-linha bg-papel-ficha p-2">
+     <img src="/post/lattes-antigravity-vercel/015.png" alt="Configuração de novo projeto na Vercel com preset Other" width="1249" height="834" loading="lazy" decoding="async" style="margin: 0 auto;" />
+     <figcaption class="mt-2 px-1 font-mono text-xs text-tinta-suave">Tela <strong>New Project</strong> configurada com <em>Application Preset: Other</em> para publicar HTML/CSS/JS estático sem build.</figcaption>
+   </figure>
 
 6. Se a Vercel solicitar confirmação de identidade no primeiro deploy (*Verify Your Identity*), clique em **Send Code** e digite o código de 6 dígitos enviado ao seu e-mail.
 
 Em poucos segundos o site entra no ar com HTTPS automático e um link público `.vercel.app`. A partir daí, qualquer atualização futura enviada para a branch `main` no GitHub atualiza o portfólio automaticamente.
 
-![Tela Deployed to Production na Vercel com o portfólio no ar](/post/lattes-antigravity-vercel/016.png)
+<figure class="my-6 border border-linha bg-papel-ficha p-2">
+  <img src="/post/lattes-antigravity-vercel/016.png" alt="Tela Deployed to Production na Vercel com o portfólio no ar" width="1249" height="834" loading="lazy" decoding="async" style="margin: 0 auto;" />
+  <figcaption class="mt-2 px-1 font-mono text-xs text-tinta-suave">Confirmação <strong>Deployed to Production</strong> na Vercel com prévia do portfólio publicado em produção.</figcaption>
+</figure>
+
+---
+
+## Modelos, permissões e consumo de cota no Antigravity
+
+Antes de sair gerando páginas maiores ou iterando dezenas de ajustes, vale conhecer três configurações do Google Antigravity que ajudam a equilibrar qualidade, segurança e uso de cota:
+
+- **Escolha de modelos (`Configurações → Modelos`):** o Antigravity permite configurar separadamente o **Modelo orquestrador** (que planeja a tarefa, decide o design e revisa o resultado) e o **Modelo executor** (mais rápido e econômico, responsável por pesquisar, editar e validar arquivos). Para um portfólio estático simples, manter um executor ágil economiza cota sem perder clareza no código.
+
+<figure class="my-6 border border-linha bg-papel-ficha p-2">
+  <img src="/post/lattes-antigravity-vercel/017.png" alt="Tela de configuração de modelos no Google Antigravity mostrando Modelo orquestrador e Modelo executor" width="1405" height="906" loading="lazy" decoding="async" style="margin: 0 auto;" />
+  <figcaption class="mt-2 px-1 font-mono text-xs text-tinta-suave">Painel <strong>Configurações → Modelos</strong> no Antigravity, onde se escolhe o modelo orquestrador, o modelo executor e chaves de API opcionais.</figcaption>
+</figure>
+
+- **Permissões locais (`Solicitar revisão`, `Automático` e `Turbo`):** conforme visto no Passo 5, o modo **Solicitar revisão** exige sua aprovação explícita antes de ações sensíveis; o **Automático** deixa o agente decidir comandos seguros dentro do sandbox; e o **Turbo** executa comandos sem restrições (use apenas em ambientes totalmente descartáveis). Para quem está começando, **Solicitar revisão** ou **Automático** oferecem o melhor equilíbrio.
+- **Consumo de cota (`Configurações → Uso`):** nesse painel você acompanha em tempo real o **limite semanal restante** e o **limite de 5 horas restante**, além de controlar se deseja ou não ativar uso excedente de créditos. Na prática, gerar este portfólio inteiro consumiu apenas uma pequena fração da janela de 5 horas.
+
+<figure class="my-6 border border-linha bg-papel-ficha p-2">
+  <img src="/post/lattes-antigravity-vercel/018.png" alt="Painel Uso no Google Antigravity exibindo limite semanal restante e limite de 5 horas restante" width="1405" height="906" loading="lazy" decoding="async" style="margin: 0 auto;" />
+  <figcaption class="mt-2 px-1 font-mono text-xs text-tinta-suave">Painel <strong>Configurações → Uso</strong> mostrando o plano ativo, o limite semanal restante e o limite de 5 horas restante.</figcaption>
+</figure>
+
+---
+
+## Cuidados essenciais ao usar *vibe coding*
+
+Construir projetos completos em linguagem natural economiza horas, mas continua exigindo critério técnico de quem assina o código. Cinco cuidados evitam quase todos os sustos:
+
+1. **Proteja dados sensíveis com `.gitignore`:** nunca coloque `curriculo.xml`, PDFs com CPF/endereço ou arquivos `.env` em um repositório público sem listá-los antes no `.gitignore` e conferir `git status --short`.
+2. **Crie branches de checkpoint no Git:** abra uma branch dedicada antes de deixar o agente editar arquivos; se algo desandar, você volta ao estado limpo com um único comando.
+3. **Revise links e dados como editor humano:** abra o `index.html` no navegador e confira títulos de artigos, instituições, datas, DOIs e links externos — agentes de IA podem resumir ou truncar informações importantes sem perceber.
+4. **Evite complexidade desnecessária com `AGENTS.md`:** sem regras explícitas, modelos tendem a instalar frameworks pesados e dezenas de dependências para tarefas simples; um `AGENTS.md` curto trava a arquitetura no essencial.
+5. **Mantenha o controle humano no `git commit` e no `git push`:** deixe o agente acelerar a escrita e os testes locais, mas faça você mesmo a conferência final e o envio para o repositório remoto.
 
 ---
 
@@ -352,3 +416,7 @@ Se quiser ver esse caminho em detalhes, já publiquei um guia passo a passo aqui
 ## Como atualizar o portfólio no futuro
 
 Quando você publicar um novo artigo ou mudar de vínculo no Lattes, não precisa refazer nada do zero: basta substituir o `curriculo.xml` (ou `cv.pdf`/`cv.docx`) na pasta local, abrir o projeto no Antigravity e pedir para ele atualizar apenas as seções novas. Depois de testar localmente, um `git commit` e `git push` na `main` coloca a versão nova no ar em segundos.
+
+---
+
+> **Nota de transparência:** a execução prática no ambiente Linux, os testes no GitHub e na Vercel e a revisão técnica final deste guia foram feitos pelo autor. A redação, a estruturação do texto e o fluxograma visual contaram com apoio de ferramentas de Inteligência Artificial (Google Gemini e Google Antigravity).
