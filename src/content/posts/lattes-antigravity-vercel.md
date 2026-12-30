@@ -40,6 +40,7 @@ Você pode conferir o resultado final gerado exatamente com este passo a passo e
 
 - Uma conta gratuita no **GitHub**;
 - Uma conta **Google** (funciona normalmente no plano gratuito do Antigravity);
+- Uma conta gratuita na **Vercel** *(opcional — necessária apenas se você escolher publicar pela Vercel; se preferir usar o GitHub Pages, basta a conta do GitHub)*;
 - Seu **Currículo Lattes** exportado em XML — ou seu currículo profissional em **PDF** ou **DOCX**;
 - Um computador com Linux, Windows ou macOS.
 
@@ -119,6 +120,20 @@ Antes de colocar o currículo na pasta ou acionar qualquer agente de IA, vamos c
 
 - **`.gitignore`**: lista os arquivos que o Git deve ignorar completamente — é o que impede que o `curriculo.xml` (ou seu `cv.pdf`/`cv.docx` com dados privados) suba por acidente para o GitHub.
 - **`AGENTS.md`**: funciona como um "manual de regras" do projeto. Em vez de repetir restrições a cada mensagem no chat, você escreve as regras uma vez nesse arquivo (em maiúsculas) e pede para o Antigravity segui-las.
+
+### O que é o `AGENTS.md` (e boas práticas para criar o seu)
+
+O **`AGENTS.md`** é um arquivo de texto em Markdown que funciona como um **"manual de instruções e regras"** para agentes de IA (como o Google Antigravity). Em vez de repetir as mesmas restrições em toda mensagem no chat — como qual tecnologia usar, o idioma do site ou quais dados privados devem ficar de fora —, você registra essas diretrizes uma única vez nesse arquivo na raiz do projeto.
+
+Algumas boas práticas para escrever um bom `AGENTS.md`:
+
+- **Seja curto e direto:** arquivos muito longos ocupam contexto e fazem o agente ignorar regras no meio do caminho. Prefira listas objetivas.
+- **Deixe explícito o que *não* fazer:** restrições claras (*"não use frameworks"*, *"não altere `.gitignore`"*, *"não faça `git push`"*) evitam exageros e alucinações.
+- **Separe regras fixas de tarefas pontuais:** o `AGENTS.md` guarda o que vale para o projeto inteiro (stack, idioma, privacidade); o pedido específico vai no chat.
+- **Diga como validar o resultado:** inclua comandos de teste, build ou checagens simples que o agente deve rodar antes de encerrar.
+- **Use uma IA como tutora:** na dúvida sobre como adaptar o `AGENTS.md` para outro tipo de projeto, descreva o que você quer construir para uma IA (como o próprio Gemini) e peça para ela gerar o arquivo sob medida antes de começar.
+
+Para se aprofundar no formato e ver exemplos oficiais usados em projetos reais, consulte a documentação do padrão aberto em **[agents.md](https://agents.md/)**.
 
 ### Como criar esses dois arquivos
 
@@ -416,6 +431,18 @@ Se quiser ver esse caminho em detalhes, já publiquei um guia passo a passo aqui
 ## Como atualizar o portfólio no futuro
 
 Quando você publicar um novo artigo ou mudar de vínculo no Lattes, não precisa refazer nada do zero: basta substituir o `curriculo.xml` (ou `cv.pdf`/`cv.docx`) na pasta local, abrir o projeto no Antigravity e pedir para ele atualizar apenas as seções novas. Depois de testar localmente, um `git commit` e `git push` na `main` coloca a versão nova no ar em segundos.
+
+---
+
+## Para saber mais e referências
+
+Se você quiser se aprofundar no uso de agentes de IA para programação, boas práticas de *vibe coding* e recursos oficiais das ferramentas usadas neste tutorial, vale consultar:
+
+- **[Documentação oficial do Google Antigravity (em português)](https://antigravity.google/docs/getting-started/?hl=pt-br):** guia oficial de primeiros passos, instalação no Linux/Windows/macOS, atalhos, comandos de barra e práticas recomendadas (ciclos de verificação, arquivos de regras e pontos de verificação).
+- **[Visão geral dos recursos do Google Antigravity](https://antigravity.google/docs/features/):** detalhamento das superfícies (App desktop, CLI, extensões de IDE e navegador integrado), permissões e sandbox.
+- **[Padrão aberto `agents.md`](https://agents.md/):** especificação e exemplos reais de como estruturar arquivos `AGENTS.md` para orientar agentes de código em projetos de diferentes tamanhos.
+- **[Vibe engineering — Simon Willison](https://simonwillison.net/2025/Oct/7/vibe-engineering/):** excelente leitura sobre como combinar a velocidade do *vibe coding* com práticas clássicas de engenharia de software (controle de versão no Git, planejamento prévio, revisão manual e ambientes de preview).
+- **[Agentic Engineering Patterns — Simon Willison](https://simonwillison.net/guides/agentic-engineering-patterns/):** guia prático de padrões e antipadrões ao trabalhar com agentes de código, reforçando por que escrever código ficou barato, mas manter código bom ainda exige revisão e método.
 
 ---
 
