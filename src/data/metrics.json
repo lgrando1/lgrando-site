@@ -2,8 +2,8 @@
   "source": "OpenAlex",
   "profileUrl": "https://openalex.org/A5063598592",
   "orcid": "0000-0002-0448-209X",
-  "worksCount": 9,
-  "citedByCount": 54,
+  "worksCount": 10,
+  "citedByCount": 58,
   "hIndex": 4,
   "i10Index": 1,
   "countsByYear": [
@@ -29,10 +29,10 @@
     },
     {
       "year": 2026,
-      "worksCount": 0,
-      "citedByCount": 19
+      "worksCount": 1,
+      "citedByCount": 23
     }
   ],
-  "openAlexUpdatedDate": "2026-12-22",
-  "fetchedAt": "2026-12-28"
+  "openAlexUpdatedDate": "2026-12-31",
+  "fetchedAt": "2026-12-31"
 }
