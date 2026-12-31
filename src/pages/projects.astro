@@ -1,0 +1,433 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { site } from '../data/site';
+import leoSnapshot from '../data/leo-tracker.json';
+import roadmapData from '../data/roadmap_data.json';
+
+interface ProjectLink {
+  label: string;
+  href: string;
+  external?: boolean;
+}
+
+interface ProjectEntry {
+  title: string;
+  languages: ('EN' | 'PT')[];
+  category: string;
+  period: string;
+  metrics?: string;
+  description: string;
+  stack: string[];
+  primaryLink: ProjectLink;
+  secondaryLinks?: ProjectLink[];
+}
+
+const [publications, posts] = await Promise.all([
+  getCollection('publications'),
+  getCollection('posts'),
+]);
+
+const leoWeeks = leoSnapshot.period.total_weeks;
+const leoCyclingWeeks = leoSnapshot.period.cycling_weeks;
+const leoRides = leoSnapshot.kpis.fitness.total_rides;
+const roadmapCount = roadmapData.totalItems;
+const roadmapTracks = roadmapData.tracks.length;
+
+const hostedApplications: ProjectEntry[] = [
+  {
+    title: 'Leo-Tracker: Longitudinal Physiological & Cycling Dossier',
+    languages: ['PT'],
+    category: 'Interactive Dashboard',
+    period: '2025–2026',
+    metrics: `${leoWeeks} weeks tracked · ${leoCyclingWeeks} cycling weeks · ${leoRides} rides`,
+    description:
+      'Static physiological dashboard integrating anthropometry, nutritional intake from Neon PostgreSQL, and cycling training load (CTL, ATL, TSB, TSS) from Intervals.icu. Built with pure-Python ETL on GitHub Actions and modular Apache ECharts SVG figures with zero client-side credentials.',
+    stack: ['Astro (static)', 'Python', 'PostgreSQL (Neon)', 'Intervals.icu API', 'GitHub Actions', 'Apache ECharts'],
+    primaryLink: { label: 'Open /leo-tracker/', href: '/leo-tracker/' },
+    secondaryLinks: [
+      { label: 'Migration write-up (2026)', href: '/post/leo-tracker-v2/' },
+      { label: 'Original build note', href: '/post/leotracker/' },
+      { label: 'Source repository ↗', href: 'https://github.com/lgrando1/leo-tracker', external: true },
+    ],
+  },
+  {
+    title: 'Roadmaps & Curated Knowledge Index (@simulacao)',
+    languages: ['PT', 'EN'],
+    category: 'Curated Archive',
+    period: '2023–2026',
+    metrics: `${roadmapCount} verified links · ${roadmapTracks} topic tracks`,
+    description:
+      'Open, static curation index organizing verified technical links from the @simulacao Telegram channel into thematic study tracks. Supports accent-insensitive multi-term search, list, grid, spreadsheet views, UTF-8 CSV download, and an interactive d3-force Canvas graph.',
+    stack: ['Astro (static)', 'TypeScript', 'd3-force (Canvas)', 'Tailwind CSS v4', 'Static CSV'],
+    primaryLink: { label: 'Open /roadmaps/', href: '/roadmaps/' },
+    secondaryLinks: [
+      { label: 'Download static CSV', href: '/roadmaps/roadmaps-simulacao.csv' },
+      { label: 'Telegram channel ↗', href: 'https://t.me/s/simulacao', external: true },
+    ],
+  },
+];
+
+const researchAndSystems: ProjectEntry[] = [
+  {
+    title: 'UAV Swarm Battery Recharging — ABM Suite & Open Dataset',
+    languages: ['EN'],
+    category: 'Ph.D. Research Artifact',
+    period: '2023–2026',
+    metrics: '12,000 NetLogo simulation runs · UNICAMP REDU dataset',
+    description:
+      'Agent-based modeling suite evaluating autonomous battery recharging coordination, game-theoretic threshold policies, and 5G network slicing resilience for UAV swarms in agriculture and disaster response. Accompanied by reproducible Docker workflows and open simulation data.',
+    stack: ['NetLogo', 'Python', 'Docker', 'Agent-Based Modeling', 'Game Theory'],
+    primaryLink: { label: 'Ph.D. Thesis record', href: '/publications/grando-2025b/' },
+    secondaryLinks: [
+      { label: 'WSC 2026 5G paper', href: '/publications/grando-2026/' },
+      { label: 'NetLogo in Docker note', href: '/post/containernetlogo/' },
+      { label: 'UNICAMP REDU dataset ↗', href: 'https://doi.org/10.25824/redu/QGAUPI', external: true },
+    ],
+  },
+  {
+    title: 'Lattes XML to Static Academic Portfolio Workflow',
+    languages: ['PT'],
+    category: 'Reproducible Pipeline',
+    period: '2026',
+    metrics: 'Zero-framework HTML/CSS/JS output',
+    description:
+      'End-to-end tutorial and reference repository demonstrating how to convert a Brazilian Lattes CV XML export (or PDF/DOCX resume) into a responsive static academic portfolio using AGENTS.md privacy rules, Git checkpoints, Google Antigravity, and free static hosting.',
+    stack: ['HTML5', 'CSS3', 'JavaScript', 'Lattes XML', 'Git', 'Vercel'],
+    primaryLink: { label: 'Read tutorial', href: '/post/lattes-antigravity-vercel/' },
+    secondaryLinks: [
+      { label: 'Live demo ↗', href: 'https://portfolio-demo-pi-steel.vercel.app/', external: true },
+      { label: 'Demo repository ↗', href: 'https://github.com/phdgrando/portfolio-demo', external: true },
+    ],
+  },
+  {
+    title: 'Academic Folio & Static Publishing Platform (lgrando.com.br)',
+    languages: ['EN', 'PT'],
+    category: 'Web Architecture',
+    period: '2026',
+    metrics: `${publications.length} publications · ${posts.length} technical notes`,
+    description:
+      'This site itself: a static Astro folio with Content Collections, local HTMX partial filtering, scheduled OpenAlex bibliometric updates via GitHub Actions, RSS syndication, JSON-LD metadata, and a print-inspired editorial layout deployed on Cloudflare.',
+    stack: ['Astro (static)', 'Tailwind CSS v4', 'HTMX', 'OpenAlex API', 'GitHub Actions', 'Cloudflare'],
+    primaryLink: { label: 'Front page', href: '/' },
+    secondaryLinks: [
+      { label: 'Publications index', href: '/publications/' },
+      { label: 'RSS feed', href: '/rss.xml' },
+      { label: 'GitHub profile ↗', href: 'https://github.com/lgrando1', external: true },
+    ],
+  },
+];
+
+const teachingLabs: ProjectEntry[] = [
+  {
+    title: 'Practical SQL Lab Series (MySQL & PostgreSQL)',
+    languages: ['PT'],
+    category: 'Teaching Lab',
+    period: '2024–2026',
+    description:
+      'Three-part hands-on SQL sequence covering DDL/DML CRUD fundamentals in MySQL, JOINs and NULL edge cases in PostgreSQL, and 1NF–3NF normalization with CTEs and Window Functions verified in DBeaver.',
+    stack: ['PostgreSQL', 'MySQL', 'DBeaver', 'SQL'],
+    primaryLink: { label: 'Part 1: CRUD', href: '/post/crud/' },
+    secondaryLinks: [
+      { label: 'Part 2: JOINs & NULL', href: '/post/sql-pratica-parte-2-joins-null-postgresql/' },
+      { label: 'Part 3: 3NF, CTEs & Window Functions', href: '/post/sql-pratica-parte-3-normalizacao-ctes-window-functions/' },
+    ],
+  },
+  {
+    title: 'Complex Numbers — Python & Jupyter Notebooks',
+    languages: ['PT'],
+    category: 'Class Archive',
+    period: '2023',
+    description:
+      'Four-part engineering mathematics series paired with open Jupyter Notebooks exploring complex arithmetic, polar representations, and Taylor series expansions.',
+    stack: ['Python', 'Jupyter Notebook', 'NumPy', 'SymPy'],
+    primaryLink: { label: 'Read Part 1', href: '/post/complex1/' },
+    secondaryLinks: [
+      { label: 'Notebooks repository ↗', href: 'https://github.com/lgrando1/Notas_Numeros_Complexos', external: true },
+    ],
+  },
+  {
+    title: 'Pandoc & LaTeX Beamer Academic Slide Pipeline',
+    languages: ['PT'],
+    category: 'Academic Tooling',
+    period: '2025',
+    description:
+      'Plain-text workflow for authoring reproducible conference and lecture slides in Markdown and compiling clean PDF decks via Pandoc and LaTeX Beamer.',
+    stack: ['Markdown', 'Pandoc', 'LaTeX Beamer'],
+    primaryLink: { label: 'Read guide', href: '/post/pandoc-beamer-apresentacoes-profissionais/' },
+    secondaryLinks: [
+      { label: 'Template repository ↗', href: 'https://github.com/lgrando1/apresentacaobeamer', external: true },
+    ],
+  },
+];
+
+const allProjects = [...hostedApplications, ...researchAndSystems, ...teachingLabs];
+
+const projectsJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'CollectionPage',
+  name: 'Projects — Leonardo Grando',
+  url: `${site.url}/projects/`,
+  description:
+    'Static web applications, curated archives, agent-based simulation artifacts, and reproducible engineering labs built and maintained by Dr. Leonardo Grando.',
+  inLanguage: 'en-US',
+  author: {
+    '@type': 'Person',
+    name: site.name,
+    url: `${site.url}/`,
+  },
+  mainEntity: {
+    '@type': 'ItemList',
+    numberOfItems: allProjects.length,
+    itemListElement: allProjects.map((project, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      name: project.title,
+      url: project.primaryLink.external
+        ? project.primaryLink.href
+        : new URL(project.primaryLink.href, site.url).toString(),
+    })),
+  },
+};
+---
+
+<BaseLayout
+  title="Projects"
+  description="Static web applications, curated knowledge archives, agent-based simulation research artifacts, and reproducible teaching labs by Dr. Leonardo Grando."
+  lang="en"
+  currentPath="/projects/"
+  jsonLd={projectsJsonLd}
+>
+  <article id="projects-folio" class="space-y-10 text-tinta">
+    <!-- Editorial Header -->
+    <header class="border-b-2 border-double border-linha pb-6">
+      <div class="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] uppercase tracking-[0.09em] text-tinta-suave">
+        <p>Applied Software, Data Pipelines &amp; Open Research Artifacts</p>
+        <p>{allProjects.length} cataloged entries</p>
+      </div>
+
+      <h1 class="mt-3 font-display text-3xl font-semibold leading-tight text-tinta sm:text-4xl">
+        Projects
+      </h1>
+
+      <p class="mt-2.5 max-w-3xl font-serif text-lg leading-relaxed text-tinta-suave">
+        Active static web tools hosted on this domain, agent-based simulation datasets from my research,
+        and reproducible engineering labs. Entries originally published in Portuguese are labeled{' '}
+        <span class="font-mono text-xs text-caneta">[PT]</span>; English or bilingual resources carry{' '}
+        <span class="font-mono text-xs text-caneta">[EN]</span>.
+      </p>
+    </header>
+
+    <!-- Section 1: Live Static Applications on lgrando.com.br -->
+    <section aria-labelledby="hosted-apps-heading" class="space-y-5">
+      <div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-linha pb-2">
+        <h2 id="hosted-apps-heading" class="font-display text-2xl font-semibold text-tinta">
+          Hosted Applications
+        </h2>
+        <span class="font-mono text-[11px] uppercase tracking-[0.08em] text-tinta-suave">
+          Static · Zero Server Runtime
+        </span>
+      </div>
+
+      <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        {hostedApplications.map((project) => (
+          <section class="flex flex-col justify-between rounded-none border border-linha bg-papel-ficha p-5">
+            <div>
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-linha pb-2.5 font-mono text-[11px] uppercase tracking-[0.07em] text-tinta-suave">
+                <span class="flex items-center gap-1.5">
+                  {project.languages.map((code) => (
+                    <span class="border border-linha bg-papel px-1.5 py-0.5 text-[10px] text-caneta">
+                      [{code}]
+                    </span>
+                  ))}
+                  <span>{project.category}</span>
+                </span>
+                <span>{project.period}</span>
+              </div>
+
+              <h3 class="mt-3.5 font-display text-xl font-semibold leading-snug text-tinta">
+                <a href={project.primaryLink.href} class="text-tinta no-underline hover:text-caneta">
+                  {project.title}
+                </a>
+              </h3>
+
+              {project.metrics && (
+                <p class="mt-1.5 font-mono text-[11px] text-terracota">
+                  {project.metrics}
+                </p>
+              )}
+
+              <p class="mt-3 font-serif text-[0.98rem] leading-relaxed text-tinta">
+                {project.description}
+              </p>
+            </div>
+
+            <div class="mt-5 space-y-3 border-t border-linha pt-3.5">
+              <p class="font-mono text-[11px] leading-relaxed text-tinta-suave">
+                <span class="uppercase tracking-[0.07em] text-tinta">Stack:</span>{' '}
+                {project.stack.join(', ')}
+              </p>
+
+              <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 font-mono text-xs">
+                <a
+                  href={project.primaryLink.href}
+                  class="border border-tinta bg-tinta px-2.5 py-1 text-papel no-underline transition-colors hover:border-caneta hover:bg-caneta hover:text-papel"
+                >
+                  {project.primaryLink.label}
+                </a>
+                {project.secondaryLinks?.map((link) => (
+                  <a
+                    href={link.href}
+                    target={link.external ? '_blank' : undefined}
+                    rel={link.external ? 'noopener noreferrer' : undefined}
+                    class="text-caneta underline hover:text-terracota"
+                  >
+                    {link.label}
+                  </a>
+                ))}
+              </div>
+            </div>
+          </section>
+        ))}
+      </div>
+    </section>
+
+    <!-- Section 2: Research & Engineering Artifacts -->
+    <section aria-labelledby="research-systems-heading" class="space-y-4">
+      <div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-linha pb-2">
+        <h2 id="research-systems-heading" class="font-display text-2xl font-semibold text-tinta">
+          Research &amp; Engineering Systems
+        </h2>
+        <span class="font-mono text-[11px] uppercase tracking-[0.08em] text-tinta-suave">
+          Simulation, Workflows &amp; Web
+        </span>
+      </div>
+
+      <div class="divide-y divide-linha border-b border-linha">
+        {researchAndSystems.map((project) => (
+          <article class="py-5 first:pt-2">
+            <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-[11px] uppercase tracking-[0.07em] text-tinta-suave">
+              <span class="inline-flex items-center gap-1">
+                {project.languages.map((code) => (
+                  <span class="text-caneta">[{code}]</span>
+                ))}
+              </span>
+              <span>{project.category}</span>
+              <span aria-hidden="true">·</span>
+              <span>{project.period}</span>
+              {project.metrics && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span class="normal-case tracking-normal text-terracota">{project.metrics}</span>
+                </>
+              )}
+            </div>
+
+            <h3 class="mt-2 font-display text-xl font-semibold leading-snug text-tinta">
+              <a href={project.primaryLink.href} class="text-tinta no-underline hover:text-caneta">
+                {project.title}
+              </a>
+            </h3>
+
+            <p class="mt-2 max-w-3xl font-serif text-[0.98rem] leading-relaxed text-tinta-suave">
+              {project.description}
+            </p>
+
+            <p class="mt-2.5 font-mono text-[11px] text-tinta-suave">
+              <span class="uppercase tracking-[0.07em] text-tinta">Stack:</span>{' '}
+              {project.stack.join(', ')}
+            </p>
+
+            <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 font-mono text-xs">
+              <a href={project.primaryLink.href} class="font-medium text-caneta underline hover:text-terracota">
+                {project.primaryLink.label}
+              </a>
+              {project.secondaryLinks?.map((link) => (
+                <a
+                  href={link.href}
+                  target={link.external ? '_blank' : undefined}
+                  rel={link.external ? 'noopener noreferrer' : undefined}
+                  class="text-caneta underline hover:text-terracota"
+                >
+                  {link.label}
+                </a>
+              ))}
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    <!-- Section 3: Reproducible Teaching Labs & Open Repositories -->
+    <section aria-labelledby="teaching-labs-heading" class="space-y-4">
+      <div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-linha pb-2">
+        <h2 id="teaching-labs-heading" class="font-display text-2xl font-semibold text-tinta">
+          Teaching Labs &amp; Open Repositories
+        </h2>
+        <span class="font-mono text-[11px] uppercase tracking-[0.08em] text-tinta-suave">
+          Coursework &amp; Utilities
+        </span>
+      </div>
+
+      <div class="overflow-x-auto border border-linha">
+        <table class="w-full border-collapse text-left">
+          <thead class="border-b border-linha bg-papel-ficha font-mono text-[10px] uppercase tracking-[0.08em] text-tinta-suave">
+            <tr>
+              <th class="border-r border-linha px-3.5 py-2.5 font-semibold">Project</th>
+              <th class="border-r border-linha px-3.5 py-2.5 font-semibold">Stack</th>
+              <th class="px-3.5 py-2.5 font-semibold">Links</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-linha bg-papel text-sm">
+            {teachingLabs.map((project) => (
+              <tr class="align-top hover:bg-papel-ficha/50">
+                <td class="border-r border-linha px-3.5 py-3">
+                  <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[10px] uppercase tracking-[0.07em] text-tinta-suave">
+                    {project.languages.map((code) => (
+                      <span class="text-caneta">[{code}]</span>
+                    ))}
+                    <span>{project.category}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{project.period}</span>
+                  </div>
+                  <p class="mt-1 font-display text-base font-semibold text-tinta">{project.title}</p>
+                  <p class="mt-1 font-serif text-sm leading-relaxed text-tinta-suave">
+                    {project.description}
+                  </p>
+                </td>
+                <td class="whitespace-nowrap border-r border-linha px-3.5 py-3 font-mono text-[11px] text-tinta-suave">
+                  <ul class="space-y-1">
+                    {project.stack.map((tech) => (
+                      <li>{tech}</li>
+                    ))}
+                  </ul>
+                </td>
+                <td class="whitespace-nowrap px-3.5 py-3 font-mono text-xs">
+                  <ul class="space-y-1.5">
+                    <li>
+                      <a href={project.primaryLink.href} class="text-caneta underline hover:text-terracota">
+                        {project.primaryLink.label}
+                      </a>
+                    </li>
+                    {project.secondaryLinks?.map((link) => (
+                      <li>
+                        <a
+                          href={link.href}
+                          target={link.external ? '_blank' : undefined}
+                          rel={link.external ? 'noopener noreferrer' : undefined}
+                          class="text-caneta underline hover:text-terracota"
+                        >
+                          {link.label}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </article>
+</BaseLayout>

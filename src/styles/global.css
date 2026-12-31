@@ -331,12 +331,14 @@ dialog.roadmap-dialog[open] {
 }
 
 /* ============================================================================
- * Leo-Tracker Editorial Folio (/leo-tracker/)
- * Scoped strictly via :has(#leo-tracker-app) so hx-boost transitions apply and
- * revert the ivory paper palette without affecting other pages or localStorage.
+ * Strict Ivory Paper Editorial Folio (/leo-tracker/ and /projects/)
+ * Scoped strictly via :has(#leo-tracker-app, #projects-folio) so hx-boost
+ * transitions apply and revert the ivory paper palette without affecting other
+ * pages or localStorage.
  * ============================================================================ */
-html[data-theme]:has(#leo-tracker-app),
-#leo-tracker-app {
+html[data-theme]:has(#leo-tracker-app, #projects-folio),
+#leo-tracker-app,
+#projects-folio {
   --bg: #F4EFE6;
   --surface: #EAE2D3;
   --border: #CFC5B4;
@@ -349,12 +351,12 @@ html[data-theme]:has(#leo-tracker-app),
   color-scheme: light;
 }
 
-body:has(#leo-tracker-app) {
+body:has(#leo-tracker-app, #projects-folio) {
   background-color: #F4EFE6;
   color: #23201C;
 }
 
-body:has(#leo-tracker-app)::before {
+body:has(#leo-tracker-app, #projects-folio)::before {
   content: '';
   position: fixed;
   inset: 0;
@@ -366,8 +368,8 @@ body:has(#leo-tracker-app)::before {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='paper-grain'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23paper-grain)'/%3E%3C/svg%3E");
 }
 
-/* Hide dark-mode toggle only while viewing /leo-tracker/ (strict light paper folio) */
-body:has(#leo-tracker-app) [data-i18n-aria="controls.themeGroup"] {
+/* Hide dark-mode toggle while viewing strict light paper folio pages */
+body:has(#leo-tracker-app, #projects-folio) [data-i18n-aria="controls.themeGroup"] {
   display: none;
 }
 

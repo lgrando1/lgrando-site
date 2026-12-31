@@ -39,8 +39,8 @@
 /talk/wsc25 /talk/wsc-2025/ 301
 
 # Section-level redirects (static)
-/projetos/ /publications/ 301
-/projetos /publications/ 301
+/projetos/ /projects/ 301
+/projetos /projects/ 301
 /publication/ /publications/ 301
 /publication /publications/ 301
 /events/ /event/ 301
