@@ -70,3 +70,24 @@ O desenvolvimento de novas funcionalidades segue 4 papéis sequenciais (1 chat l
   - KPI de cintura deve usar sempre o último valor válido não nulo (`last non-null`), nunca zerar quando a semana atual estiver em andamento.
   - Exibir aviso editorial quando a última semana ainda estiver em curso.
 - **Visualização de dados editorial:** gráficos devem usar fundo transparente ou `#F4EFE6`/`#EAE2D3`, tipografia `IBM Plex Mono` nos eixos, fios `#CFC5B4` na grade e séries nas cores da paleta (`#23201C`, `#2B4C65`, `#9E3F24`, `#5C544B`), com espaçamento automático no eixo X e controle de zoom/período — nunca `plotly_dark`, neon ou cards arredondados.
+
+## Padrão Editorial para Novos Textos (STE80 + SciWrite)
+Todo texto novo (posts, notas técnicas e páginas editoriais) deve passar pela revisão sequencial **SciWrite (Passes 3, 4 e 5) → STE80 (Modo Humanize)** antes da publicação:
+
+- **SciWrite (Passes 3, 4 e 5):**
+  - Evitar predicados enterrados (>12 palavras entre sujeito e verbo).
+  - Evitar pronomes vagos ("isso mostra...", "esse processo...") — especificar sempre o substantivo de referência.
+  - Manter uma ideia principal por parágrafo, iniciada por frase-tópico clara.
+  - Manter consistência estrita de termos técnicos ao longo do texto (sem rodízio de sinônimos).
+  - Definir siglas na primeira ocorrência.
+  - Conferir consistência numérica entre prosa, tabelas, blocos de código e figuras.
+- **STE80 (Modo Humanize — PT-BR / US English conforme o idioma do texto):**
+  - Remover marcas de escrita de IA: contrastes artificiais ("não é apenas X, é Y"), clichês inflados, gerúndios vazios, excesso de travessões (`—`) e listas mecânicas no formato `**Negrito:** descrição`.
+  - Usar voz ativa com agente claro e verbos diretos.
+  - Escrever frases curtas (alvo de até 20–25 palavras), com uma ideia por frase.
+- **Integridade na revisão:** preservar sem alteração o frontmatter YAML, blocos de código, comandos inline, identificadores técnicos, URLs, links internos, `<figure>`/`<figcaption>`, expressões matemáticas, fatos, números, datas e graus de certeza do texto original.
+- **Nota de transparência obrigatória:** encerrar todo post ou nota técnica com uma nota de transparência em blockquote (`>`), no idioma do texto (`lang`), descrevendo com honestidade o papel da IA (revisão, código e/ou geração de infográficos, conforme o que foi realmente usado no post) e deixando claro que a autoria, a validação técnica e a revisão final são humanas.
+  - Modelo-base **PT-BR:**
+    > **Nota de transparência:** Usei ferramentas de IA como apoio na revisão editorial e na escrita de código deste post. Eu defini o escopo técnico, executei os testes e revisei todo o conteúdo publicado.
+  - Modelo-base **EN (US English):**
+    > **Transparency note:** I used AI tools to support editorial review and code drafting for this post. I defined the technical scope, ran the tests, and reviewed all published content.

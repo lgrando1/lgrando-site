@@ -15,14 +15,14 @@ tags:
 - banco-de-dados
 ---
 
-Na [Parte 1 sobre CRUD básico](/post/crud/), vimos como criar bancos, definir tabelas e executar `INSERT`, `SELECT`, `UPDATE` e `DELETE` em uma tabela usando **MySQL**. No trabalho real, os dados ficam em várias tabelas relacionadas e costumam ter valores ausentes (`NULL`).
+Na [Parte 1 sobre CRUD básico](/post/crud/), criamos bancos, definimos tabelas e executamos `INSERT`, `SELECT`, `UPDATE` e `DELETE` (operações de *Create, Read, Update e Delete*) em uma única tabela no **MySQL**. Em projetos reais, porém, os dados se distribuem em várias tabelas relacionadas e costumam conter valores ausentes (`NULL`).
 
-Esta Parte 2 muda para o **PostgreSQL** (testado via **DBeaver**), por isso recursos próprios dele como `ILIKE` e `IS DISTINCT FROM` aparecem no script. O laboratório funciona como continuação direta da Parte 1 e como guia de consulta rápida. O script cobre:
+Esta Parte 2 migra o ambiente para o **PostgreSQL**, executado via **DBeaver**. Por isso, o script usa recursos próprios do PostgreSQL, como `ILIKE` e `IS DISTINCT FROM`. O laboratório dá continuidade à Parte 1 e serve como guia de consulta rápida para quatro tópicos:
 
 - Filtros e ordenação com `WHERE`, `IN`, `BETWEEN`, `ILIKE`, `DISTINCT` e `ORDER BY`;
 - Lógica condicional na consulta com `CASE WHEN`;
 - Relacionamentos com `INNER JOIN`, `LEFT JOIN` e anti-join;
-- Agregação com `GROUP BY` e `COUNT(coluna)` (neste script focamos em `GROUP BY`; quando precisar filtrar grupos já agregados, use `HAVING` após o `GROUP BY`).
+- Agregação com `GROUP BY` e `COUNT(coluna)`. Para filtrar grupos já agregados, adicione `HAVING` após o `GROUP BY`.
 
 Para explorar livros, cursos e referências verificadas sobre SQL e bancos de dados, acesse também [Roadmaps e Curadoria](/roadmaps/).
 
@@ -36,32 +36,32 @@ Para testar os comandos sem depender de bases gigantes, usamos um modelo enxuto 
 | :--- | :--- | :--- | :--- |
 | `clientes` | `id_cliente` | `INT PRIMARY KEY` | Identificador único do cliente (nunca `NULL`) |
 | `clientes` | `nome` | `TEXT NOT NULL` | Nome obrigatório do cliente |
-| `clientes` | `cidade` | `TEXT` | Permite `NULL` — `Carla` entra sem cidade para testar `IS NULL`, `<>` e `DISTINCT` |
+| `clientes` | `cidade` | `TEXT` | Permite `NULL`. `Carla` entra sem cidade para testar `IS NULL`, `<>` e `DISTINCT` |
 | `pedidos` | `id_pedido` | `INT PRIMARY KEY` | Identificador único do pedido |
-| `pedidos` | `id_cliente` | `INT REFERENCES clientes(id_cliente)` | Chave estrangeira ligando pedido ao cliente (`Diego` não tem pedidos) |
-| `pedidos` | `valor` | `NUMERIC(10,2) NOT NULL` | Valor exato em moeda, evitando erros de arredondamento de `FLOAT`/`DOUBLE` |
+| `pedidos` | `id_cliente` | `INT REFERENCES clientes(id_cliente)` | Chave estrangeira que liga cada pedido ao cliente (`Diego` não tem pedidos) |
+| `pedidos` | `valor` | `NUMERIC(10,2) NOT NULL` | Valor exato em moeda. Evita erros de arredondamento de `FLOAT`/`DOUBLE` |
 | `pedidos` | `status` | `TEXT NOT NULL` | Estado do pedido (`'pago'` ou `'cancelado'`) |
 
 ---
 
 ## As 3 pegadinhas mais comuns no dia a dia
 
-Antes de rodar o script, vale fixar os três erros silenciosos que mais geram relatórios errados em SQL:
+Antes de rodar o script, revise os três erros silenciosos que mais geram relatórios incorretos em SQL:
 
 > **1. `WHERE cidade <> 'Piracicaba'` esconde quem tem `NULL`**
 > Em SQL, comparar `NULL` com `=` ou `<>` gera resultado desconhecido, e o `WHERE` descarta a linha. Para incluir cadastros sem cidade, adicione `OR c.cidade IS NULL` ou use `c.cidade IS DISTINCT FROM 'Piracicaba'` no PostgreSQL.
 >
 > **2. Filtrar a tabela da direita no `WHERE` quebra o `LEFT JOIN`**
-> Se você escreve `LEFT JOIN pedidos p ... WHERE p.status = 'pago'`, o `WHERE` descarta quem veio com `p.status` igual a `NULL`. O `LEFT JOIN` vira um `INNER JOIN`. Coloque `AND p.status = 'pago'` dentro do `ON`.
+> Quando você escreve `LEFT JOIN pedidos p ... WHERE p.status = 'pago'`, o `WHERE` descarta os clientes com `p.status` igual a `NULL`. O `LEFT JOIN` vira um `INNER JOIN`. Mova `AND p.status = 'pago'` para dentro do `ON`.
 >
 > **3. `COUNT(*)` vs. `COUNT(p.id_pedido)` após `LEFT JOIN`**
-> `COUNT(*)` conta linhas inteiras, incluindo a linha com `NULL` à direita do `LEFT JOIN` (retornando `1` por engano para quem não tem pedido pago). Já `COUNT(p.id_pedido)` ignora `NULL` e devolve `0`.
+> `COUNT(*)` conta todas as linhas da consulta, inclusive a linha com `NULL` à direita do `LEFT JOIN`. Esse comportamento devolve `1` por engano para clientes sem pedido pago. Já `COUNT(p.id_pedido)` ignora `NULL` e devolve `0`.
 
 ---
 
 ## 1. DDL: criação das tabelas e relacionamentos
 
-Crie um banco de testes no PostgreSQL (ou um schema dedicado no DBeaver) e execute primeiro a definição das duas tabelas:
+A etapa de **DDL** (*Data Definition Language*, linguagem de definição de dados) cria a estrutura do banco. Abra um banco de testes no PostgreSQL (ou um schema dedicado no DBeaver) e execute primeiro a criação das duas tabelas:
 
 ```sql
 /*
@@ -98,7 +98,7 @@ CREATE TABLE pedidos (
 
 ## 2. DML: carga inicial com casos de borda
 
-Os dados de teste incluem de propósito dois casos críticos: **Carla** (`id_cliente = 3`) com `cidade = NULL` e **Diego** (`id_cliente = 4`) sem nenhum pedido em `pedidos`.
+Na etapa de **DML** (*Data Manipulation Language*, linguagem de manipulação de dados), inserimos a carga inicial de testes. Os registros incluem dois casos críticos de propósito: **Carla** (`id_cliente = 3`) entra com `cidade = NULL`, e **Diego** (`id_cliente = 4`) fica sem pedidos em `pedidos`.
 
 ```sql
 -- ============================================================================
@@ -125,9 +125,9 @@ INSERT INTO pedidos (id_pedido, id_cliente, valor, status) VALUES
 
 ## 3. DQL: filtros, `NULL`, ordenação, `DISTINCT` e `CASE WHEN`
 
-As consultas `[1]` a `[9]` cobrem a leitura diária em uma única tabela, com foco em comparações seguras com `NULL` e classificação condicional.
+As consultas `[1]` a `[9]` pertencem à etapa de **DQL** (*Data Query Language*, linguagem de consulta de dados). Elas praticam leitura diária em uma única tabela, comparações seguras com `NULL` e classificação condicional.
 
-*Consultas sem `ORDER BY` não garantem ordem fixa das linhas no PostgreSQL; os resultados abaixo refletem os valores da carga inicial do laboratório.*
+*Consultas sem `ORDER BY` não garantem ordem fixa das linhas no PostgreSQL. As tabelas abaixo mostram os resultados obtidos com a carga inicial do laboratório.*
 
 ### Filtros básicos, `IS NULL` e ordenação (`[1]`–`[3]`)
 
@@ -277,7 +277,7 @@ FROM pedidos p;
 | Piracicaba |
 | `NULL` |
 
-**[9] `CASE WHEN` — coluna calculada `faixa` (4 linhas)**
+**[9] `CASE WHEN`: coluna calculada `faixa` (4 linhas)**
 
 | id_pedido | valor | faixa |
 | :--- | :--- | :--- |
@@ -336,7 +336,7 @@ LEFT JOIN pedidos p
 WHERE p.id_pedido IS NULL;
 ```
 
-**[10] `INNER JOIN` (4 linhas — Diego fica de fora)**
+**[10] `INNER JOIN` (4 linhas; Diego fica de fora)**
 
 | nome | id_pedido | valor |
 | :--- | :--- | :--- |
@@ -345,7 +345,7 @@ WHERE p.id_pedido IS NULL;
 | Bruno | 103 | 200.00 |
 | Carla | 104 | 500.00 |
 
-**[11] `LEFT JOIN` (5 linhas — Diego entra com `NULL`)**
+**[11] `LEFT JOIN` (5 linhas; Diego entra com `NULL`)**
 
 | nome | id_pedido | valor |
 | :--- | :--- | :--- |
@@ -363,7 +363,7 @@ WHERE p.id_pedido IS NULL;
 
 ### `LEFT JOIN` + filtro no `ON` + `COUNT(coluna)` (`[13]`)
 
-Esta consulta junta as pegadinhas 2 e 3 no mesmo cenário: queremos listar **todos os 4 clientes** com a quantidade de pedidos pagos (`Ana = 2`, `Bruno = 0`, `Carla = 1`, `Diego = 0`).
+A consulta `[13]` reúne as pegadinhas 2 e 3 no mesmo cenário. O objetivo é listar **todos os 4 clientes** com a quantidade de pedidos pagos (`Ana = 2`, `Bruno = 0`, `Carla = 1`, `Diego = 0`).
 
 ```sql
 -- [13] A pegadinha clássica: LEFT JOIN + filtro no ON + COUNT(coluna)
@@ -421,11 +421,11 @@ ORDER BY c.id_cliente;
 
 ## Próximo passo: Parte 3
 
-Com `SELECT`, `NULL`, `CASE WHEN`, `GROUP BY` e `JOINs` dominados, o próximo passo no PostgreSQL é montar consultas analíticas legíveis sem acumular subconsultas. Na **Parte 3**, vamos avançar sobre a mesma base com:
+Depois de dominar `SELECT`, `NULL`, `CASE WHEN`, `GROUP BY` e `JOINs`, o próximo passo no PostgreSQL é escrever consultas analíticas legíveis sem acumular subconsultas. Na **Parte 3**, avançamos sobre a mesma base com dois recursos:
 
-- **CTEs (`WITH`)** para dividir consultas longas em etapas claras;
-- **Window Functions** (`ROW_NUMBER`, `RANK`, `DENSE_RANK`, `LAG` e `LEAD`) para ranquear pedidos por cliente e comparar compras seguidas sem perder o detalhe de cada linha.
+- Common Table Expressions, ou **CTEs (`WITH`)**, para dividir consultas longas em etapas claras;
+- **Window Functions** (`ROW_NUMBER`, `RANK`, `DENSE_RANK`, `LAG` e `LEAD`), para ranquear pedidos por cliente e comparar compras seguidas sem perder o detalhe de cada linha.
 
-Enquanto isso, você pode revisar os fundamentos em [Comandos Básicos em MySQL (CRUD)](/post/crud/) ou explorar mais materiais de SQL e ciência de dados em [Roadmaps e Curadoria](/roadmaps/).
+Para revisar os fundamentos, acesse [Comandos Básicos em MySQL (CRUD)](/post/crud/). Para mais materiais de SQL e ciência de dados, consulte [Roadmaps e Curadoria](/roadmaps/).
 
-> **Nota de transparência:** o cenário SQL, os casos de borda e os testes no PostgreSQL (via DBeaver) foram desenvolvidos e validados pelo autor. Ferramentas de IA apoiaram na organização das seções e na revisão de clareza do texto, com conferência técnica final antes da publicação.
+> **Nota de transparência:** o autor desenvolveu e validou o cenário SQL, os casos de borda e os testes no PostgreSQL via DBeaver. Ferramentas de inteligência artificial (IA) apoiaram a organização das seções e a revisão de clareza do texto, com conferência técnica final antes da publicação.

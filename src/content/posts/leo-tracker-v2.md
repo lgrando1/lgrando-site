@@ -190,3 +190,7 @@ O [`/leo-tracker/`](/leo-tracker/) agora carrega como HTML estático, sem tela d
 No processo de trabalho, o resultado confirmou uma regra simples: **separar o contexto importa mais do que ajustar um único prompt**. O Crítico e o Testador encontraram falhas reais (o comportamento do `hx-boost` com `<style>` e a colisão de rótulos no mobile) porque entraram na revisão sem o viés de quem escreveu o código.
 
 O dashboard já está listado junto às outras ferramentas ativas na nova página [`/projects/`](/projects/), publicada na navegação principal do site. Operar o Quarteto manualmente ainda exige disciplina para abrir chats limpos e repassar arquivos entre etapas. Como próximo passo para um post futuro, pretendo automatizar esse revezamento via CLI, mantendo sempre uma pausa humana antes de alterar o código de produção.
+
+---
+
+> **Nota de transparência:** Usei ferramentas de IA na orquestração do código, na geração dos três infográficos editoriais e na revisão de texto deste post. Eu defini a arquitetura, validei os dados reais e revisei todo o conteúdo publicado.

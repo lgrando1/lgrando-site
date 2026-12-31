@@ -17,13 +17,15 @@ tags:
 - banco-de-dados
 ---
 
-No [primeiro post sobre SQL](/post/crud/), vimos o básico de criação e manipulação de dados. Na [Parte 2 da série](/post/sql-pratica-parte-2-joins-null-postgresql/), avançamos pelos filtros, `JOINs`, agregações e pegadinhas de `NULL` no PostgreSQL. Agora, na **Parte 3**, o objetivo é duplo: **organizar bem as tabelas** para evitar dados inconsistentes e **escrever consultas analíticas limpas** usando **CTEs (Common Table Expressions)** e **Window Functions** no PostgreSQL.
+No [primeiro post sobre SQL](/post/crud/), cobrimos a criação e a manipulação básica de dados. Na [Parte 2 da série](/post/sql-pratica-parte-2-joins-null-postgresql/), trabalhamos filtros, `JOINs`, agregações e pegadinhas de `NULL` no PostgreSQL.
 
-Os blocos abaixo trazem tudo o que você precisa para reproduzir este laboratório no **DBeaver** ou direto no `psql`.
+Esta **Parte 3** cumpre dois objetivos no PostgreSQL. Primeiro, organiza as tabelas para evitar inconsistências nos dados. Depois, estrutura consultas analíticas limpas com **CTEs** (*Common Table Expressions*) e **Window Functions**.
+
+Os blocos SQL abaixo permitem reproduzir todo o laboratório no **DBeaver** ou no cliente de terminal `psql`.
 
 ## 1. O problema: a tabela desnormalizada e as anomalias
 
-Ao começar um projeto rápido, é tentador colocar todos os campos em uma única tabela. Veja o exemplo de `pedidos_baguncados`:
+Em projetos rápidos, é comum concentrar todos os campos em uma única tabela. O script abaixo cria `pedidos_baguncados` para ilustrar esse problema:
 
 ```sql
 DROP SCHEMA public CASCADE;
@@ -54,15 +56,15 @@ SET cliente_cidade = 'Piracicaba - SP'
 WHERE id_pedido = 101 AND id_produto = 1;
 ```
 
-Ao rodar esse `UPDATE`, surge a **anomalia de atualização**: a cidade de Ana mudou na linha do teclado, mas seguiu como `'Piracicaba'` na linha do mouse. Além disso, a coluna `telefones` mistura dois números na mesma célula de texto, o que dificulta buscas e filtros.
+Esse `UPDATE` produz uma **anomalia de atualização**. A cidade de Ana muda para `'Piracicaba - SP'` na linha do teclado, mas continua `'Piracicaba'` na linha do mouse. Além disso, a coluna `telefones` guarda dois números na mesma célula de texto. Essa mistura dificulta buscas e filtros.
 
 ## 2. A solução: normalização até a 3ª Forma Normal (3FN)
 
-Para corrigir esses problemas, dividimos os dados em tabelas menores ligadas por chaves estrangeiras (`REFERENCES`):
+Para corrigir essas anomalias, dividimos `pedidos_baguncados` em 6 tabelas ligadas por chaves estrangeiras (`REFERENCES`), avançando até a Terceira Forma Normal (`3FN`):
 
-- **1FN (Primeira Forma Normal):** cada célula guarda apenas um valor atômico. Os telefones saem da coluna de texto com vírgulas e vão para `cliente_telefones`.
-- **2FN (Segunda Forma Normal):** atributos que dependem de apenas parte da chave composta (`(id_pedido, id_produto)`) vão para tabelas próprias — caso de `nome_produto` e `preco_catalogo` em `produtos`, e do cliente em `pedidos_norm`.
-- **3FN (Terceira Forma Normal):** removemos dependências transitivas. Como a cidade depende do CEP, e não diretamente do cliente, criamos a tabela `ceps`.
+1. Na Primeira Forma Normal (`1FN`), cada célula guarda apenas um valor atômico. Os telefones saem da coluna de texto com vírgulas e vão para `cliente_telefones`.
+2. Na Segunda Forma Normal (`2FN`), retiramos atributos que dependem só de parte da chave composta `(id_pedido, id_produto)`. Assim, `nome_produto` e `preco_catalogo` vão para `produtos`, e o vínculo com o cliente vai para `pedidos_norm`.
+3. Na Terceira Forma Normal (`3FN`), removemos dependências transitivas. Como a cidade depende do CEP, e não diretamente do cliente, os endereços vão para a tabela `ceps`.
 
 ```sql
 -- 2. DDL: Criação das Tabelas Normalizadas (3FN)
@@ -117,7 +119,7 @@ CREATE TABLE itens_pedido (
   </figcaption>
 </figure>
 
-Em seguida, populamos as tabelas normalizadas com `ON CONFLICT ... DO NOTHING` para permitir reexecuções seguras:
+Em seguida, inserimos os dados nas 6 tabelas normalizadas. A cláusula `ON CONFLICT ... DO NOTHING` permite reexecutar o script com segurança:
 
 ```sql
 -- 3. DML: Povoamento das Tabelas Normalizadas
@@ -173,9 +175,9 @@ INSERT INTO cliente_telefones (id_cliente, telefone) VALUES
 ON CONFLICT (id_cliente, telefone) DO NOTHING;
 ```
 
-## 3. Organizando consultas complexas com CTEs (`WITH`)
+## 3. Consultas organizadas com CTEs (`WITH`)
 
-Uma **CTE (Common Table Expression)** age como uma tabela temporária nomeada que existe só durante a consulta. Ela deixa o SQL bem mais legível do que subconsultas aninhadas.
+Uma **CTE** age como uma tabela temporária nomeada que existe apenas durante a consulta. Essa estrutura deixa o SQL mais legível do que subconsultas aninhadas.
 
 ### Exemplo A: resumo geral de pedidos
 
@@ -198,9 +200,9 @@ FROM resumo_pedidos
 ORDER BY id_pedido;
 ```
 
-### Exemplo B: filtrando antes de agrupar
+### Exemplo B: filtro antes da agregação
 
-Para consultar apenas uma cidade específica, o `WHERE` entra antes do `GROUP BY` e reduz os dados logo na origem:
+Para consultar apenas uma cidade específica, posicione o `WHERE` antes do `GROUP BY`. Essa ordem reduz os dados logo na origem:
 
 ```sql
 WITH pedidos_campinas AS (
@@ -224,7 +226,7 @@ ORDER BY id_pedido;
 
 ## 4. Análise sem perder as linhas: Window Functions (`OVER`)
 
-O `GROUP BY` reduz várias linhas em uma só. Já as **Window Functions** calculam rankings, totais móveis e comparações com linhas vizinhas **mantendo cada pedido visível**.
+O `GROUP BY` reduz várias linhas em um único resumo. Já as **Window Functions** calculam rankings, totais móveis e comparações com linhas vizinhas sem ocultar cada pedido individual.
 
 ```sql
 WITH resumo_pedidos AS (
@@ -269,10 +271,10 @@ ORDER BY id_pedido;
 | **`ROW_NUMBER()`** | Numera em sequência (`1, 2, 3...`), mesmo quando há empate de valor. |
 | **`RANK()`** | Em empates, repete a posição e pula a seguinte (ex.: `1, 2, 2, 4`). |
 | **`DENSE_RANK()` com `PARTITION BY`** | Reinicia o ranking em cada `cidade` e não pula números em empates (ex.: `1, 2, 2, 3`). |
-| **`LAG()`** | Traz o `valor_total` do pedido anterior na ordem de `id_pedido`, facilitando comparar a evolução entre pedidos. |
+| **`LAG()`** | Traz o `valor_total` do pedido anterior na ordem de `id_pedido` e permite comparar a evolução entre pedidos. |
 
 ### Próximo passo prático
 
-Experimente ajustar a última consulta para calcular uma coluna `diferenca_anterior` fora da CTE, fazendo `valor_total - valor_anterior`, ou usar `LEAD()` para comparar cada pedido com o seguinte.
+Como exercício, ajuste a última consulta para calcular uma coluna `diferenca_anterior` fora da CTE com `valor_total - valor_anterior`. Você também pode testar `LEAD()` para comparar cada pedido com o seguinte.
 
-> **Nota de transparência:** o cenário de normalização, as consultas SQL e os testes no PostgreSQL (via DBeaver) foram desenvolvidos e validados pelo autor. Ferramentas de IA generativa apoiaram na organização das seções, na revisão de clareza do texto e na preparação técnica para publicação, com conferência final do autor.
+> **Nota de transparência:** o autor desenvolveu e validou o cenário de normalização, as consultas SQL e os testes no PostgreSQL via DBeaver. Ferramentas de inteligência artificial (IA) generativa apoiaram a organização das seções, a revisão de clareza do texto e a preparação técnica para publicação, com conferência final do autor.
