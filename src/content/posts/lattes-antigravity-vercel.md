@@ -214,8 +214,13 @@ Veja a diferença entre os formatos para o Antigravity:
 Para baixar o XML do Lattes:
 
 1. Acesse `lattes.cnpq.br` e entre na área logada (**Atualizar currículo**).
-2. No menu superior, clique em **Exportar** → selecione **XML** → clique em **Confirmar**.
+2. Na barra lateral esquerda (**Menu secundário**), clique no ícone **Exportar** → selecione **XML** → clique em **Confirmar**.
 3. Descompacte o `.zip` baixado, renomeie o arquivo para `curriculo.xml` e mova-o para dentro de `~/portfolio-demo`.
+
+<figure class="my-6 border border-linha bg-papel-ficha p-2">
+  <img src="/post/lattes-antigravity-vercel/004a.png" alt="Botão Exportar na barra lateral esquerda (Menu secundário) da Plataforma Lattes" width="1436" height="832" loading="lazy" decoding="async" style="margin: 0 auto;" />
+  <figcaption class="mt-2 px-1 font-mono text-xs text-tinta-suave">Botão Exportar na barra lateral esquerda (Menu secundário) da Plataforma Lattes.</figcaption>
+</figure>
 
 <figure class="my-6 border border-linha bg-papel-ficha p-2">
   <img src="/post/lattes-antigravity-vercel/004.png" alt="Tela de exportação XML na Plataforma Lattes" width="1196" height="805" loading="lazy" decoding="async" style="margin: 0 auto;" />
