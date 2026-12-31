@@ -329,3 +329,60 @@ dialog.roadmap-dialog[open] {
     display: none !important;
   }
 }
+
+/* ============================================================================
+ * Leo-Tracker Editorial Folio (/leo-tracker/)
+ * Scoped strictly via :has(#leo-tracker-app) so hx-boost transitions apply and
+ * revert the ivory paper palette without affecting other pages or localStorage.
+ * ============================================================================ */
+html[data-theme]:has(#leo-tracker-app),
+#leo-tracker-app {
+  --bg: #F4EFE6;
+  --surface: #EAE2D3;
+  --border: #CFC5B4;
+  --ink: #23201C;
+  --muted: #5C544B;
+  --accent: #2B4C65;
+  --highlight: #9E3F24;
+  --status-ok: #2B4C65;
+  --status-review: #9E3F24;
+  color-scheme: light;
+}
+
+body:has(#leo-tracker-app) {
+  background-color: #F4EFE6;
+  color: #23201C;
+}
+
+body:has(#leo-tracker-app)::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  opacity: 0.045;
+  background-repeat: repeat;
+  background-size: 240px 240px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='paper-grain'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23paper-grain)'/%3E%3C/svg%3E");
+}
+
+/* Hide dark-mode toggle only while viewing /leo-tracker/ (strict light paper folio) */
+body:has(#leo-tracker-app) [data-i18n-aria="controls.themeGroup"] {
+  display: none;
+}
+
+.leo-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.leo-details > summary {
+  list-style: none;
+}
+
+.leo-details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.leo-details[open] .leo-details-chevron {
+  transform: rotate(90deg);
+}

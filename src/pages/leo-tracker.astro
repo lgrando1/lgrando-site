@@ -1,0 +1,812 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import rawSnapshot from '../data/leo-tracker.json';
+
+type ReadinessZone =
+  | 'high_fatigue'
+  | 'productive_overload'
+  | 'ideal'
+  | 'fresh'
+  | 'detraining_or_rest'
+  | 'no_data';
+
+interface WeeklyRecord {
+  week_num: number;
+  week_label: string;
+  week_start: string;
+  week_end: string;
+  is_partial: boolean;
+  days_elapsed: number;
+  anthropometry: {
+    weight_kg: number | null;
+    weight_std_kg: number | null;
+    weight_samples: number;
+    weight_delta_kg: number | null;
+    waist_cm: number | null;
+    waist_measured: boolean;
+  };
+  nutrition: {
+    kcal_day: number | null;
+    protein_g_day: number | null;
+    carbs_g_day: number | null;
+    fat_g_day: number | null;
+    protein_g_per_kg: number | null;
+    days_logged: number;
+  };
+  cycling: {
+    active: boolean;
+    rides_count: number;
+    tss: number | null;
+    ctl: number | null;
+    atl: number | null;
+    tsb: number | null;
+    distance_km: number | null;
+    duration_h: number | null;
+    cadence_rpm: number | null;
+  };
+  note: string | null;
+}
+
+interface LeoTrackerSnapshot {
+  schema_version: number;
+  generated_at: string;
+  timezone: string;
+  is_mock?: boolean;
+  period: {
+    start_date: string;
+    cycling_start_date: string;
+    first_ride_date: string | null;
+    latest_week_start: string;
+    latest_week_end: string;
+    total_weeks: number;
+    cycling_weeks: number;
+  };
+  partial_week: {
+    is_partial: boolean;
+    week_num: number | null;
+    week_label: string | null;
+    week_start: string | null;
+    week_end: string | null;
+    days_elapsed: number | null;
+  };
+  kpis: {
+    weight: {
+      initial_kg: number | null;
+      current_kg: number | null;
+      delta_kg: number | null;
+      min_kg: number | null;
+      latest_std_kg: number | null;
+    };
+    waist: {
+      initial_cm: number | null;
+      current_cm: number | null;
+      delta_cm: number | null;
+      last_measured_date: string | null;
+      last_measured_week_label: string | null;
+      is_carried_forward: boolean;
+    };
+    fitness: {
+      ctl: number | null;
+      atl: number | null;
+      tsb: number | null;
+      readiness_zone: ReadinessZone;
+      total_distance_km: number;
+      total_duration_h: number;
+      total_rides: number;
+    };
+  };
+  weeks: WeeklyRecord[];
+}
+
+const snapshot = rawSnapshot as LeoTrackerSnapshot;
+const { period, partial_week: partialWeek, kpis, weeks } = snapshot;
+
+const fmt0 = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
+const fmt1 = new Intl.NumberFormat('pt-BR', {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+});
+const fmt2 = new Intl.NumberFormat('pt-BR', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+const formatDateBr = (iso: string | null | undefined): string => {
+  if (!iso || iso.length < 10) return '—';
+  return `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+};
+
+const formatShortBr = (iso: string | null | undefined): string => {
+  if (!iso || iso.length < 10) return '—';
+  return `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+};
+
+const formatSigned = (
+  value: number | null | undefined,
+  formatter: Intl.NumberFormat,
+  unit = '',
+): string => {
+  if (value === null || value === undefined || Number.isNaN(value)) return '—';
+  if (value === 0) return `${formatter.format(0)}${unit ? ` ${unit}` : ''}`;
+  const sign = value > 0 ? '+' : '−';
+  return `${sign}${formatter.format(Math.abs(value))}${unit ? ` ${unit}` : ''}`;
+};
+
+const READINESS_META: Record<
+  ReadinessZone,
+  { label: string; colorClass: string }
+> = {
+  high_fatigue: {
+    label: 'Alta fadiga cumulativa',
+    colorClass: 'text-terracota',
+  },
+  productive_overload: {
+    label: 'Sobrecarga produtiva',
+    colorClass: 'text-caneta',
+  },
+  ideal: {
+    label: 'Zona ideal (−10 a +5)',
+    colorClass: 'text-caneta',
+  },
+  fresh: {
+    label: 'Fresco / recuperação ativa',
+    colorClass: 'text-caneta',
+  },
+  detraining_or_rest: {
+    label: 'Descanso ou destreinamento',
+    colorClass: 'text-tinta-suave',
+  },
+  no_data: {
+    label: 'Sem dados de ciclismo',
+    colorClass: 'text-tinta-suave',
+  },
+};
+
+const readinessInfo = READINESS_META[kpis.fitness.readiness_zone] ?? READINESS_META.no_data;
+const updatedDateLabel = formatDateBr(snapshot.generated_at);
+const weeksDesc = [...weeks].reverse();
+const serializedData = JSON.stringify(snapshot).replace(/</g, '\\u003c');
+
+const glossaryTerms = [
+  {
+    code: 'CTL',
+    name: 'Chronic Training Load (Fitness)',
+    desc: 'Média móvel exponencial de 42 dias da carga diária (TSS). Mede a base aeróbica consolidada ao longo de semanas.',
+  },
+  {
+    code: 'ATL',
+    name: 'Acute Training Load (Fadiga)',
+    desc: 'Média móvel exponencial de 7 dias da carga recente. Captura o estresse fisiológico agudo acumulado nos últimos pedais.',
+  },
+  {
+    code: 'TSB',
+    name: 'Training Stress Balance (Prontidão)',
+    desc: 'Saldo CTL − ATL. Entre −10 e +5 indica zona equilibrada; abaixo de −20 sinaliza fadiga cumulativa elevada; acima de +10 indica repouso prolongado.',
+  },
+  {
+    code: 'TSS',
+    name: 'Training Stress Score (Carga)',
+    desc: 'Carga fisiológica composta de duração e intensidade relativa de cada sessão de ciclismo, somada por semana.',
+  },
+  {
+    code: 'DP Peso',
+    name: 'Desvio-Padrão Semanal (± kg)',
+    desc: 'Dispersão amostral das pesagens dentro da mesma semana. Separa ruído hídrico/alimentar diário da tendência real de massa corporal.',
+  },
+];
+---
+
+<BaseLayout
+  title="Leo-Tracker: Observação Fisiológica Longitudinal"
+  description="Dossiê longitudinal de 1 ano integrando antropometria, ingestão nutricional (Neon PostgreSQL) e carga de ciclismo (Intervals.icu)."
+  lang="pt-BR"
+  currentPath="/leo-tracker/"
+  noindex={Boolean(snapshot.is_mock)}
+>
+  <article id="leo-tracker-app" class="leo-tracker-folio space-y-9 text-tinta">
+    <!-- 1. Folha de Rosto do Dossiê -->
+    <header class="border-b-2 border-double border-linha pb-6">
+      <div class="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] uppercase tracking-[0.09em] text-tinta-suave">
+        <p class="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span class="border border-linha bg-papel-ficha px-1.5 py-0.5 text-tinta">[PT]</span>
+          <span>Dossiê Longitudinal</span>
+          <span aria-hidden="true">·</span>
+          <span>{period.total_weeks} Semanas ({formatDateBr(period.start_date)} – {updatedDateLabel})</span>
+          {snapshot.is_mock && (
+            <span class="border border-terracota bg-papel-ficha px-1.5 py-0.5 text-terracota">
+              Dados simulados
+            </span>
+          )}
+        </p>
+        <p class="leo-tabular">Atualizado em {updatedDateLabel}</p>
+      </div>
+
+      <h1 class="mt-4 font-display text-3xl font-semibold leading-tight tracking-tight text-tinta sm:text-4xl">
+        Leo-Tracker: Observação Fisiológica Longitudinal
+      </h1>
+
+      <p class="mt-2.5 max-w-3xl font-serif text-lg leading-relaxed text-tinta-suave">
+        Continuação de um ano do acompanhamento quantitativo iniciado no final de 2025, integrando
+        antropometria, balanço nutricional e resposta fisiológica à carga de ciclismo em publicação estática.
+      </p>
+
+      <div class="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-xs">
+        <a href="/post/leotracker/" class="text-caneta underline hover:text-terracota">
+          ← Relato original de jan/2026 (/post/leotracker/)
+        </a>
+        <span aria-hidden="true" class="text-linha">|</span>
+        <span class="text-tinta-suave">
+          Neon PostgreSQL + Intervals.icu (desde {formatDateBr(period.cycling_start_date)})
+        </span>
+      </div>
+    </header>
+
+    <!-- 2. Contexto Narrativo (1 ano + Ciclismo + Por que Intervals.icu) -->
+    <section
+      aria-labelledby="leo-context-heading"
+      class="grid grid-cols-1 gap-7 border-b border-linha pb-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
+    >
+      <div class="space-y-4 font-serif text-[1.02rem] leading-[1.75] text-tinta">
+        <h2 id="leo-context-heading" class="font-display text-xl font-semibold text-tinta">
+          Do balanço energético ao modelo carga–fadiga
+        </h2>
+        <p>
+          Em janeiro de 2026 documentei em{' '}
+          <a href="/post/leotracker/" class="underline">Hackeando a Fisiologia</a>{' '}
+          a primeira etapa do <strong>Leo-Tracker</strong>: um registro pessoal em PostgreSQL (Neon) para
+          tratar emagrecimento como problema de engenharia, separando sinal de ruído hídrico por meio de
+          pesagens frequentes, circunferência abdominal e estimativa estruturada de macronutrientes.
+        </p>
+        <p>
+          Um ano depois, o acompanhamento mudou de natureza. Em <strong>maio de 2026</strong>, a entrada
+          sistemática do ciclismo acrescentou uma segunda variável de controle: não basta mais observar o
+          déficit calórico isoladamente — é preciso cruzar a recomposição corporal com a progressão da
+          carga aeróbica semanal, a resposta neuromuscular e a fadiga acumulada para evitar perda de massa
+          magra ou sobrecarga improdutiva.
+        </p>
+        <p>
+          Para modelar essa camada de treinamento escolhi o <strong>Intervals.icu</strong> por quatro razões
+          técnicas: (1) acesso aberto e gratuito às métricas avançadas de carga, sem paywall; (2) API REST
+          enxuta e estável para extração automatizada; (3) cálculo nativo e transparente do modelo
+          impulso–resposta (<code>CTL</code>, <code>ATL</code>, <code>TSB</code> e <code>TSS</code>),
+          dispensando reimplementações divergentes; e (4) encaixe direto em um pipeline estático diário via
+          GitHub Actions, mantendo este painel rápido, auditável e hospedado a custo zero.
+        </p>
+      </div>
+
+      <aside class="border border-linha bg-papel-ficha p-5 lg:self-start">
+        <h3 class="border-b border-linha pb-2 font-mono text-[11px] uppercase tracking-[0.1em] text-tinta-suave">
+          Ficha do Pipeline Estático
+        </h3>
+        <dl class="mt-3.5 space-y-3 font-mono text-xs">
+          <div class="border-b border-linha/80 pb-2.5">
+            <dt class="text-[10px] uppercase tracking-[0.08em] text-tinta-suave">Antropometria &amp; Dieta</dt>
+            <dd class="mt-0.5 text-tinta">Neon PostgreSQL (desde {formatDateBr(period.start_date)})</dd>
+          </div>
+          <div class="border-b border-linha/80 pb-2.5">
+            <dt class="text-[10px] uppercase tracking-[0.08em] text-tinta-suave">Ciclismo &amp; Carga</dt>
+            <dd class="mt-0.5 text-tinta">
+              Intervals.icu API v1 (janela fixa desde {formatDateBr(period.cycling_start_date)})
+            </dd>
+          </div>
+          <div class="border-b border-linha/80 pb-2.5">
+            <dt class="text-[10px] uppercase tracking-[0.08em] text-tinta-suave">Grade Temporal</dt>
+            <dd class="mt-0.5 text-tinta">Semanas contínuas dom–sáb · fuso BRT (−03:00)</dd>
+          </div>
+          <div>
+            <dt class="text-[10px] uppercase tracking-[0.08em] text-tinta-suave">Publicação</dt>
+            <dd class="mt-0.5 text-tinta">Snapshot JSON agregado · zero credenciais no cliente</dd>
+          </div>
+        </dl>
+      </aside>
+    </section>
+
+    <!-- 3. Mini-Glossário Técnico -->
+    <section aria-labelledby="leo-glossary-heading" class="border border-linha bg-papel-ficha p-5">
+      <div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-linha pb-2.5">
+        <h2 id="leo-glossary-heading" class="font-display text-lg font-semibold text-tinta">
+          Glossário de Métricas
+        </h2>
+        <span class="font-mono text-[11px] uppercase tracking-[0.08em] text-tinta-suave">
+          Referência rápida de leitura
+        </span>
+      </div>
+      <dl class="mt-4 grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-5">
+        {glossaryTerms.map((term) => (
+          <div class="border-t border-linha pt-2.5 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-3.5 first:border-0 first:pl-0">
+            <dt class="font-mono text-xs font-semibold tracking-[0.06em] text-caneta">
+              {term.code}
+            </dt>
+            <dd class="mt-0.5 font-mono text-[10px] text-tinta-suave">{term.name}</dd>
+            <dd class="mt-1.5 font-serif text-xs leading-relaxed text-tinta">{term.desc}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+
+    <!-- 4. Aviso Editorial Condicional de Semana em Andamento -->
+    {partialWeek.is_partial && (
+      <aside
+        role="status"
+        class="rounded-none border border-linha border-l-[3px] border-l-terracota bg-papel-ficha px-4 py-3.5"
+      >
+        <p class="font-mono text-[11px] uppercase tracking-[0.08em] text-terracota">
+          Semana em andamento · {partialWeek.week_label} ({formatShortBr(partialWeek.week_start)} a{' '}
+          {formatShortBr(partialWeek.week_end)} · {partialWeek.days_elapsed} de 7 dias)
+        </p>
+        <p class="mt-1 font-serif text-sm leading-relaxed text-tinta">
+          Os totais acumulados de ciclismo (TSS, distância e horas) desta semana representam apenas a fração
+          decorrida do período. As médias nutricionais consideram exclusivamente os dias registrados, e o
+          indicador de cintura preserva a última medição válida registrada.
+        </p>
+      </aside>
+    )}
+
+    <!-- 5. 4 Blocos de KPI (grade editorial sem cantos arredondados) -->
+    <section aria-labelledby="leo-kpis-heading">
+      <div class="flex flex-wrap items-baseline justify-between gap-2 pb-3">
+        <h2 id="leo-kpis-heading" class="font-display text-xl font-semibold text-tinta">
+          Indicadores Consolidados
+        </h2>
+        <span class="font-mono text-[11px] text-tinta-suave">
+          {period.total_weeks} semanas totais · {period.cycling_weeks} semanas de ciclismo
+        </span>
+      </div>
+
+      <dl class="grid grid-cols-1 border-l border-t border-linha bg-papel-ficha sm:grid-cols-2 lg:grid-cols-4">
+        <!-- KPI 1: Peso Atual -->
+        <div class="border-b border-r border-linha p-4">
+          <dt class="font-mono text-[11px] uppercase tracking-[0.08em] text-tinta-suave">
+            Peso Atual
+          </dt>
+          <dd class="leo-tabular mt-1.5 font-display text-3xl font-semibold text-tinta">
+            {kpis.weight.current_kg !== null ? `${fmt1.format(kpis.weight.current_kg)} kg` : '—'}
+          </dd>
+          <dd class="leo-tabular mt-1.5 font-mono text-xs text-caneta">
+            {kpis.weight.delta_kg !== null
+              ? `${formatSigned(kpis.weight.delta_kg, fmt1, 'kg')} desde dez/2025`
+              : 'Sem histórico comparativo'}
+          </dd>
+          <dd class="leo-tabular mt-1 font-mono text-[11px] text-tinta-suave">
+            DP atual: {kpis.weight.latest_std_kg !== null ? `± ${fmt2.format(kpis.weight.latest_std_kg)} kg` : '—'}
+          </dd>
+        </div>
+
+        <!-- KPI 2: Cintura Atual (sempre last non-null) -->
+        <div class="border-b border-r border-linha p-4">
+          <dt class="font-mono text-[11px] uppercase tracking-[0.08em] text-tinta-suave">
+            Cintura Atual
+          </dt>
+          <dd class="leo-tabular mt-1.5 font-display text-3xl font-semibold text-tinta">
+            {kpis.waist.current_cm !== null ? `${fmt1.format(kpis.waist.current_cm)} cm` : '—'}
+          </dd>
+          <dd
+            class:list={[
+              'leo-tabular mt-1.5 font-mono text-xs',
+              kpis.waist.delta_cm !== null && kpis.waist.delta_cm > 0 ? 'text-terracota' : 'text-caneta',
+            ]}
+          >
+            {kpis.waist.delta_cm !== null
+              ? `${formatSigned(kpis.waist.delta_cm, fmt1, 'cm')} acumulados`
+              : 'Sem medições registradas'}
+          </dd>
+          <dd class="leo-tabular mt-1 font-mono text-[11px] text-tinta-suave">
+            {kpis.waist.last_measured_date ? (
+              kpis.waist.is_carried_forward ? (
+                <>
+                  Último registro válido: {formatDateBr(kpis.waist.last_measured_date)}
+                  {kpis.waist.last_measured_week_label ? ` (${kpis.waist.last_measured_week_label})` : ''}
+                </>
+              ) : (
+                <>
+                  Medida em {formatDateBr(kpis.waist.last_measured_date)}
+                  {kpis.waist.last_measured_week_label ? ` (${kpis.waist.last_measured_week_label})` : ''}
+                </>
+              )
+            ) : (
+              'Aguardando medição'
+            )}
+          </dd>
+        </div>
+
+        <!-- KPI 3: Fitness Consolidado (CTL) -->
+        <div class="border-b border-r border-linha p-4">
+          <dt class="font-mono text-[11px] uppercase tracking-[0.08em] text-tinta-suave">
+            Fitness Consolidado (CTL)
+          </dt>
+          <dd class="leo-tabular mt-1.5 font-display text-3xl font-semibold text-tinta">
+            {kpis.fitness.ctl !== null ? fmt1.format(kpis.fitness.ctl) : '—'}
+          </dd>
+          <dd class="leo-tabular mt-1.5 font-mono text-xs text-tinta">
+            ATL: {kpis.fitness.atl !== null ? fmt1.format(kpis.fitness.atl) : '—'}
+          </dd>
+          <dd class="leo-tabular mt-1 font-mono text-[11px] text-tinta-suave">
+            {fmt1.format(kpis.fitness.total_distance_km)} km · {fmt1.format(kpis.fitness.total_duration_h)} h ({kpis.fitness.total_rides} pedais)
+          </dd>
+        </div>
+
+        <!-- KPI 4: Prontidão (TSB) -->
+        <div class="border-b border-r border-linha p-4">
+          <dt class="font-mono text-[11px] uppercase tracking-[0.08em] text-tinta-suave">
+            Prontidão (TSB)
+          </dt>
+          <dd class="leo-tabular mt-1.5 font-display text-3xl font-semibold text-tinta">
+            {kpis.fitness.tsb !== null ? formatSigned(kpis.fitness.tsb, fmt1) : '—'}
+          </dd>
+          <dd class:list={['mt-1.5 font-mono text-xs font-medium', readinessInfo.colorClass]}>
+            {readinessInfo.label}
+          </dd>
+          <dd class="mt-1 font-mono text-[11px] text-tinta-suave">
+            Saldo CTL − ATL
+          </dd>
+        </div>
+      </dl>
+    </section>
+
+    <!-- 6. Controle Global de Período + 4 Gráficos Interativos -->
+    <section aria-labelledby="leo-charts-heading" class="space-y-6">
+      <div class="flex flex-col gap-3 border-y border-linha py-3.5 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 id="leo-charts-heading" class="font-display text-xl font-semibold text-tinta">
+            Séries Longitudinais
+          </h2>
+          <p class="mt-0.5 font-mono text-[11px] text-tinta-suave">
+            Use os atalhos de período ou a barra deslizante abaixo de cada gráfico para ampliar semanas específicas.
+          </p>
+        </div>
+
+        <div class="no-print flex flex-wrap items-center gap-1.5" role="group" aria-label="Janela temporal dos gráficos">
+          <button
+            type="button"
+            data-leo-range="all"
+            aria-pressed="true"
+            class="cursor-pointer rounded-none border border-tinta bg-tinta px-2.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.06em] text-papel transition-colors"
+          >
+            Série completa
+          </button>
+          <button
+            type="button"
+            data-leo-range="cycling"
+            aria-pressed="false"
+            class="cursor-pointer rounded-none border border-linha bg-papel-ficha px-2.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.06em] text-tinta transition-colors hover:border-caneta hover:text-caneta"
+          >
+            Era Ciclismo (mai/2026+)
+          </button>
+          <button
+            type="button"
+            data-leo-range="24w"
+            aria-pressed="false"
+            class="cursor-pointer rounded-none border border-linha bg-papel-ficha px-2.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.06em] text-tinta transition-colors hover:border-caneta hover:text-caneta"
+          >
+            24 sem.
+          </button>
+          <button
+            type="button"
+            data-leo-range="12w"
+            aria-pressed="false"
+            class="cursor-pointer rounded-none border border-linha bg-papel-ficha px-2.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.06em] text-tinta transition-colors hover:border-caneta hover:text-caneta"
+          >
+            12 sem.
+          </button>
+          <button
+            type="button"
+            id="leo-zoom-reset"
+            class="cursor-pointer rounded-none border border-linha bg-papel px-2.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.06em] text-tinta-suave transition-colors hover:border-terracota hover:text-terracota"
+          >
+            Resetar zoom
+          </button>
+        </div>
+      </div>
+
+      <!-- Figura 1: Antropometria -->
+      <figure class="border border-linha bg-papel p-4 sm:p-5">
+        <div class="border-b border-linha pb-2.5">
+          <p class="font-mono text-[10px] uppercase tracking-[0.1em] text-tinta-suave">Figura 1</p>
+          <h3 class="mt-0.5 font-display text-lg font-semibold text-tinta">
+            Antropometria — Peso Médio Semanal e Circunferência Abdominal
+          </h3>
+        </div>
+        <div
+          id="leo-chart-body"
+          class="leo-chart-canvas mt-3 h-[340px] w-full sm:h-[380px]"
+          role="img"
+          aria-label="Gráfico longitudinal de peso médio semanal em quilogramas e circunferência da cintura em centímetros."
+        ></div>
+        <noscript>
+          <p class="mt-3 border border-linha bg-papel-ficha p-3 font-mono text-xs text-tinta-suave">
+            Gráfico interativo indisponível sem JavaScript. Todos os valores semanais estão disponíveis na tabela do Diário Quantitativo abaixo.
+          </p>
+        </noscript>
+        <figcaption class="mt-3 border-t border-linha pt-2.5 font-mono text-[11px] leading-relaxed text-tinta-suave">
+          Linha sólida em carvão (#23201C): peso médio semanal (kg). Linha tracejada em terracota (#9E3F24):
+          cintura (cm), com interpolação apenas entre medições reais; semanas posteriores à última medição permanecem vazias.
+        </figcaption>
+      </figure>
+
+      <!-- Figura 2: Dieta -->
+      <figure class="border border-linha bg-papel p-4 sm:p-5">
+        <div class="border-b border-linha pb-2.5">
+          <p class="font-mono text-[10px] uppercase tracking-[0.1em] text-tinta-suave">Figura 2</p>
+          <h3 class="mt-0.5 font-display text-lg font-semibold text-tinta">
+            Dieta — Ingestão Média Diária de Macronutrientes e Energia
+          </h3>
+        </div>
+        <div
+          id="leo-chart-diet"
+          class="leo-chart-canvas mt-3 h-[340px] w-full sm:h-[380px]"
+          role="img"
+          aria-label="Gráfico de barras empilhadas de proteína e carboidratos diários com curva de calorias médias por dia."
+        ></div>
+        <noscript>
+          <p class="mt-3 border border-linha bg-papel-ficha p-3 font-mono text-xs text-tinta-suave">
+            Gráfico interativo indisponível sem JavaScript. Consulte os valores de proteína e calorias no Diário Quantitativo abaixo.
+          </p>
+        </noscript>
+        <figcaption class="mt-3 border-t border-linha pt-2.5 font-mono text-[11px] leading-relaxed text-tinta-suave">
+          Barras empilhadas: proteína (#2B4C65) e carboidratos (#5C544B) em g/dia; linha terracota: energia
+          (kcal/dia). Médias calculadas sobre os dias efetivamente registrados em cada semana.
+        </figcaption>
+      </figure>
+
+      <!-- Figura 3: PMC -->
+      <figure class="border border-linha bg-papel p-4 sm:p-5">
+        <div class="border-b border-linha pb-2.5">
+          <p class="font-mono text-[10px] uppercase tracking-[0.1em] text-tinta-suave">
+            Figura 3 · Era Ciclismo (desde {formatDateBr(period.cycling_start_date)})
+          </p>
+          <h3 class="mt-0.5 font-display text-lg font-semibold text-tinta">
+            Carga e Balanço de Prontidão (Performance Management Chart)
+          </h3>
+        </div>
+        <div
+          id="leo-chart-pmc"
+          class="leo-chart-canvas mt-3 h-[440px] w-full sm:h-[490px]"
+          role="img"
+          aria-label="Painel duplo sincronizado com TSS semanal, CTL e ATL no topo e prontidão TSB com zona ideal na base."
+        ></div>
+        <noscript>
+          <p class="mt-3 border border-linha bg-papel-ficha p-3 font-mono text-xs text-tinta-suave">
+            Gráfico interativo indisponível sem JavaScript. Consulte TSS, CTL e TSB no Diário Quantitativo abaixo.
+          </p>
+        </noscript>
+        <figcaption class="mt-3 border-t border-linha pt-2.5 font-mono text-[11px] leading-relaxed text-tinta-suave">
+          Painel superior: volume de estresse semanal (TSS em barras) frente às curvas de Fitness (CTL, sólido) e
+          Fadiga Aguda (ATL, tracejado). Painel inferior: saldo TSB com banda destacada para a Zona Ideal (−10 a +5).
+        </figcaption>
+      </figure>
+
+      <!-- Figura 4: Volume e Cadência -->
+      <figure class="border border-linha bg-papel p-4 sm:p-5">
+        <div class="border-b border-linha pb-2.5">
+          <p class="font-mono text-[10px] uppercase tracking-[0.1em] text-tinta-suave">
+            Figura 4 · Era Ciclismo (desde {formatDateBr(period.cycling_start_date)})
+          </p>
+          <h3 class="mt-0.5 font-display text-lg font-semibold text-tinta">
+            Volume do Ciclismo e Eficiência Neuromuscular (Cadência)
+          </h3>
+        </div>
+        <div
+          id="leo-chart-volume"
+          class="leo-chart-canvas mt-3 h-[440px] w-full sm:h-[490px]"
+          role="img"
+          aria-label="Painel duplo sincronizado com distância semanal e horas no selim no topo e cadência média em RPM na base."
+        ></div>
+        <noscript>
+          <p class="mt-3 border border-linha bg-papel-ficha p-3 font-mono text-xs text-tinta-suave">
+            Gráfico interativo indisponível sem JavaScript. Consulte o volume semanal em km no Diário Quantitativo abaixo.
+          </p>
+        </noscript>
+        <figcaption class="mt-3 border-t border-linha pt-2.5 font-mono text-[11px] leading-relaxed text-tinta-suave">
+          Painel superior: distância percorrida (km) e tempo no selim (h). Painel inferior: cadência média (rpm);
+          semanas de repouso ou sem sensor de cadência ficam intencionalmente abertas, sem interpolação artificial.
+        </figcaption>
+      </figure>
+    </section>
+
+    <!-- 7. Diário Quantitativo Semanal (recolhível, pré-renderizado para SEO e fallback sem JS) -->
+    <section aria-labelledby="leo-table-heading" class="border border-linha bg-papel">
+      <details class="leo-details">
+        <summary class="flex cursor-pointer flex-wrap items-center justify-between gap-3 bg-papel-ficha px-5 py-4 select-none hover:bg-papel-ficha/80">
+          <div class="flex items-center gap-2.5">
+            <span
+              aria-hidden="true"
+              class="leo-details-chevron inline-block font-mono text-xs text-caneta transition-transform"
+            >
+              ▸
+            </span>
+            <div>
+              <h2 id="leo-table-heading" class="font-display text-lg font-semibold text-tinta">
+                Diário Quantitativo Semanal
+              </h2>
+              <p class="font-mono text-[11px] text-tinta-suave">
+                Expandir tabela completa ({weeks.length} semanas registradas · valores tabulares)
+              </p>
+            </div>
+          </div>
+          <span class="font-mono text-[11px] uppercase tracking-[0.08em] text-caneta">
+            Abrir / Recolher
+          </span>
+        </summary>
+
+        <div class="border-t border-linha p-4 sm:p-5">
+          <!-- Controles de filtro da tabela -->
+          <div class="no-print mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar linhas da tabela">
+              <button
+                type="button"
+                data-table-filter="all"
+                aria-pressed="true"
+                class="cursor-pointer rounded-none border border-tinta bg-tinta px-2.5 py-1 font-mono text-[11px] uppercase tracking-[0.06em] text-papel"
+              >
+                Todas ({weeks.length})
+              </button>
+              <button
+                type="button"
+                data-table-filter="cycling"
+                aria-pressed="false"
+                class="cursor-pointer rounded-none border border-linha bg-papel-ficha px-2.5 py-1 font-mono text-[11px] uppercase tracking-[0.06em] text-tinta hover:border-caneta hover:text-caneta"
+              >
+                Era Ciclismo ({period.cycling_weeks})
+              </button>
+              <button
+                type="button"
+                data-table-filter="12w"
+                aria-pressed="false"
+                class="cursor-pointer rounded-none border border-linha bg-papel-ficha px-2.5 py-1 font-mono text-[11px] uppercase tracking-[0.06em] text-tinta hover:border-caneta hover:text-caneta"
+              >
+                Últimas 12 sem.
+              </button>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <label for="leo-table-search" class="sr-only">Buscar semana, data ou marco</label>
+              <input
+                id="leo-table-search"
+                type="search"
+                autocomplete="off"
+                placeholder="Buscar S42, 05/2026 ou marco..."
+                class="w-full rounded-none border border-linha bg-papel px-2.5 py-1.5 font-mono text-xs text-tinta placeholder:text-tinta-suave/70 focus:border-caneta focus:outline-none sm:w-56"
+              />
+              <button
+                type="button"
+                id="leo-table-sort"
+                class="cursor-pointer rounded-none border border-linha bg-papel-ficha px-2.5 py-1.5 font-mono text-[11px] text-tinta hover:border-caneta hover:text-caneta"
+              >
+                Ordem: Mais recente ↓
+              </button>
+            </div>
+          </div>
+
+          <p id="leo-table-status" class="mb-2.5 font-mono text-[11px] text-tinta-suave" aria-live="polite">
+            Exibindo {weeks.length} de {weeks.length} semanas
+          </p>
+
+          <div class="overflow-x-auto border border-linha">
+            <table class="leo-tabular w-full border-collapse text-left font-mono text-xs">
+              <thead class="bg-papel-ficha text-[10px] uppercase tracking-[0.06em] text-tinta-suave">
+                <tr class="border-b border-linha">
+                  <th class="border-r border-linha px-2.5 py-2 font-semibold">Semana</th>
+                  <th class="border-r border-linha px-2.5 py-2 font-semibold">Data Base</th>
+                  <th class="border-r border-linha px-2.5 py-2 text-right font-semibold">Peso (kg)</th>
+                  <th class="border-r border-linha px-2.5 py-2 text-right font-semibold">DP (± kg)</th>
+                  <th class="border-r border-linha px-2.5 py-2 text-right font-semibold">Delta (kg)</th>
+                  <th class="border-r border-linha px-2.5 py-2 text-right font-semibold">Cintura (cm)</th>
+                  <th class="border-r border-linha px-2.5 py-2 text-right font-semibold">Prot (g/kg)</th>
+                  <th class="border-r border-linha px-2.5 py-2 text-right font-semibold">Kcal/d</th>
+                  <th class="border-r border-linha px-2.5 py-2 text-right font-semibold">TSS</th>
+                  <th class="border-r border-linha px-2.5 py-2 text-right font-semibold">CTL</th>
+                  <th class="border-r border-linha px-2.5 py-2 text-right font-semibold">TSB</th>
+                  <th class="border-r border-linha px-2.5 py-2 text-right font-semibold">Vol (km)</th>
+                  <th class="px-2.5 py-2 font-semibold">Contexto</th>
+                </tr>
+              </thead>
+              <tbody id="leo-table-body" class="divide-y divide-linha bg-papel">
+                {weeksDesc.map((w) => {
+                  const dateBr = formatDateBr(w.week_start);
+                  const searchBlob = `${w.week_label} ${dateBr} ${w.week_start} ${w.note ?? ''} ${w.is_partial ? 'parcial' : ''}`;
+                  const a = w.anthropometry;
+                  const n = w.nutrition;
+                  const c = w.cycling;
+                  return (
+                    <tr
+                      data-week-num={String(w.week_num)}
+                      data-cycling-active={c.active ? 'true' : 'false'}
+                      data-search={searchBlob}
+                      class:list={[
+                        'hover:bg-papel-ficha/60',
+                        w.is_partial && 'bg-papel-ficha/70',
+                      ]}
+                    >
+                      <td class="whitespace-nowrap border-r border-linha px-2.5 py-2 font-medium text-tinta">
+                        {w.week_label}
+                        {w.is_partial && (
+                          <span class="ml-1 text-[10px] text-terracota">[parcial]</span>
+                        )}
+                      </td>
+                      <td class="whitespace-nowrap border-r border-linha px-2.5 py-2 text-tinta-suave">
+                        {dateBr}
+                      </td>
+                      <td class="whitespace-nowrap border-r border-linha px-2.5 py-2 text-right text-tinta">
+                        {a.weight_kg !== null ? fmt2.format(a.weight_kg) : '—'}
+                      </td>
+                      <td class="whitespace-nowrap border-r border-linha px-2.5 py-2 text-right text-tinta-suave">
+                        {a.weight_std_kg !== null ? `± ${fmt2.format(a.weight_std_kg)}` : '—'}
+                      </td>
+                      <td
+                        class:list={[
+                          'whitespace-nowrap border-r border-linha px-2.5 py-2 text-right',
+                          a.weight_delta_kg !== null && a.weight_delta_kg > 0
+                            ? 'text-terracota'
+                            : 'text-caneta',
+                        ]}
+                      >
+                        {formatSigned(a.weight_delta_kg, fmt2)}
+                      </td>
+                      <td class="whitespace-nowrap border-r border-linha px-2.5 py-2 text-right text-tinta">
+                        {a.waist_cm !== null ? (
+                          <>
+                            {fmt1.format(a.waist_cm)}
+                            {!a.waist_measured && (
+                              <span class="ml-0.5 text-[10px] text-tinta-suave" title="Valor interpolado entre medições reais">
+                                *
+                              </span>
+                            )}
+                          </>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                      <td class="whitespace-nowrap border-r border-linha px-2.5 py-2 text-right text-tinta">
+                        {n.protein_g_per_kg !== null ? fmt2.format(n.protein_g_per_kg) : '—'}
+                      </td>
+                      <td class="whitespace-nowrap border-r border-linha px-2.5 py-2 text-right text-tinta">
+                        {n.kcal_day !== null ? fmt0.format(n.kcal_day) : '—'}
+                      </td>
+                      <td class="whitespace-nowrap border-r border-linha px-2.5 py-2 text-right text-tinta">
+                        {c.tss !== null ? fmt0.format(c.tss) : '—'}
+                      </td>
+                      <td class="whitespace-nowrap border-r border-linha px-2.5 py-2 text-right text-caneta">
+                        {c.ctl !== null ? fmt1.format(c.ctl) : '—'}
+                      </td>
+                      <td
+                        class:list={[
+                          'whitespace-nowrap border-r border-linha px-2.5 py-2 text-right',
+                          c.tsb === null
+                            ? 'text-tinta-suave'
+                            : c.tsb < -20
+                              ? 'text-terracota'
+                              : c.tsb >= 0
+                                ? 'text-caneta'
+                                : 'text-tinta',
+                        ]}
+                      >
+                        {c.tsb !== null ? formatSigned(c.tsb, fmt1) : '—'}
+                      </td>
+                      <td class="whitespace-nowrap border-r border-linha px-2.5 py-2 text-right text-tinta">
+                        {c.distance_km !== null ? fmt1.format(c.distance_km) : '—'}
+                      </td>
+                      <td class="min-w-[180px] px-2.5 py-2 font-serif text-xs text-tinta-suave">
+                        {w.note ?? (w.is_partial ? `Semana em curso (${w.days_elapsed}/7 dias)` : '—')}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          <p class="mt-2.5 font-mono text-[10px] text-tinta-suave">
+            * Valor de cintura interpolado linearmente entre duas medições reais. Semanas posteriores à última medição exibem —.
+          </p>
+        </div>
+      </details>
+    </section>
+
+    <script id="leo-tracker-data" type="application/json" set:html={serializedData}></script>
+  </article>
+
+  <script>
+    import { bindLeoTrackerLifecycle } from '../scripts/leo-tracker-charts.js';
+    bindLeoTrackerLifecycle();
+  </script>
+</BaseLayout>
