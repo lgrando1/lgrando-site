@@ -10,6 +10,11 @@ interface AlternateLink {
   href: string;
 }
 
+interface HreflangLink {
+  hreflang: 'pt-BR' | 'en' | 'x-default';
+  href: string;
+}
+
 interface Props {
   title?: string;
   description?: string;
@@ -22,6 +27,7 @@ interface Props {
   modifiedTime?: string;
   noindex?: boolean;
   alternateLinks?: AlternateLink[];
+  hreflangLinks?: HreflangLink[];
   jsonLd?: Record<string, unknown>;
 }
 
@@ -70,6 +76,7 @@ const {
   modifiedTime,
   noindex = false,
   alternateLinks = [],
+  hreflangLinks = [],
   jsonLd,
 } = Astro.props;
 
@@ -160,6 +167,9 @@ const serializedGlobalI18n = JSON.stringify(globalI18n).replace(/</g, '\\u003c')
     />
     {alternateLinks.map((alt) => (
       <link rel="alternate" type={alt.type} title={alt.title} href={alt.href} />
+    ))}
+    {hreflangLinks.map((alt) => (
+      <link rel="alternate" hreflang={alt.hreflang} href={alt.href} />
     ))}
     {serializedJsonLd && <script type="application/ld+json" set:html={serializedJsonLd} />}
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -309,6 +319,9 @@ const serializedGlobalI18n = JSON.stringify(globalI18n).replace(/</g, '\\u003c')
           } catch {
             // Keep current attributes
           }
+          var articleEl = document.querySelector('main article[lang]');
+          var articleLang = articleEl ? articleEl.getAttribute('lang') : null;
+          document.documentElement.setAttribute('lang', articleLang === 'pt-BR' ? 'pt-BR' : 'en');
           syncChromeControls();
         });
 

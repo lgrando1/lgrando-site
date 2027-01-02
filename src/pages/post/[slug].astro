@@ -2,16 +2,24 @@
 import { getCollection, render } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { site } from '../../data/site';
+import { getPostTranslations } from '../../lib/posts';
 
 export async function getStaticPaths() {
   const posts = await getCollection('posts');
-  return posts.map((entry) => ({
-    params: { slug: entry.data.slug },
-    props: { entry },
-  }));
+  return posts.map((entry) => {
+    const pairedTranslations = getPostTranslations(posts, entry);
+    return {
+      params: { slug: entry.data.slug },
+      props: {
+        entry,
+        ptSlug: pairedTranslations.ptEntry?.data.slug,
+        enSlug: pairedTranslations.enEntry?.data.slug,
+      },
+    };
+  });
 }
 
-const { entry } = Astro.props;
+const { entry, ptSlug, enSlug } = Astro.props;
 const { Content } = await render(entry);
 const { title, slug, date, lastmod, lang, kind, subtitle, summary, tags } = entry.data;
 
@@ -22,6 +30,20 @@ const lastmodStr = lastmod ? lastmod.toISOString().slice(0, 10) : null;
 const postPath = `/post/${slug}/`;
 const postUrl = `${site.url}${postPath}`;
 const postDescription = summary || subtitle || title;
+
+const hasPair = Boolean(ptSlug && enSlug);
+const ptPath = ptSlug ? `/post/${ptSlug}/` : '';
+const enPath = enSlug ? `/post/${enSlug}/` : '';
+const ptUrl = ptPath ? `${site.url}${ptPath}` : '';
+const enUrl = enPath ? `${site.url}${enPath}` : '';
+
+const hreflangLinks = hasPair
+  ? [
+      { hreflang: 'pt-BR' as const, href: ptUrl },
+      { hreflang: 'en' as const, href: enUrl },
+      { hreflang: 'x-default' as const, href: enUrl },
+    ]
+  : [];
 
 const postJsonLd = {
   '@context': 'https://schema.org',
@@ -49,6 +71,11 @@ const postJsonLd = {
     name: site.name,
     url: `${site.url}/`,
   },
+  ...(hasPair
+    ? lang === 'en'
+      ? { translationOfWork: { '@type': 'BlogPosting', '@id': ptUrl, url: ptUrl } }
+      : { workTranslation: { '@type': 'BlogPosting', '@id': enUrl, url: enUrl } }
+    : {}),
   ...(tags.length > 0 ? { keywords: tags } : {}),
 };
 ---
@@ -56,11 +83,12 @@ const postJsonLd = {
 <BaseLayout
   title={title}
   description={postDescription}
-  lang="en"
+  lang={lang}
   currentPath={postPath}
   ogType="article"
   publishedTime={dateStr}
   modifiedTime={lastmodStr || dateStr}
+  hreflangLinks={hreflangLinks}
   jsonLd={postJsonLd}
 >
   <p class="font-mono text-xs">
@@ -81,6 +109,41 @@ const postJsonLd = {
           <span>(Updated {lastmodStr})</span>
         )}
       </div>
+
+      {hasPair && (
+        <nav
+          aria-label="Article language"
+          lang="en"
+          class="mt-3 inline-flex rounded-none border border-linha font-mono text-[11px] uppercase tracking-[0.08em]"
+        >
+          <a
+            href={ptPath}
+            hreflang="pt-BR"
+            aria-current={lang === 'pt-BR' ? 'page' : undefined}
+            class:list={[
+              'rounded-none border-r border-linha px-2.5 py-0.5 no-underline transition-colors',
+              lang === 'pt-BR'
+                ? 'bg-tinta text-papel'
+                : 'bg-papel-ficha text-tinta-suave hover:text-tinta',
+            ]}
+          >
+            PT-BR
+          </a>
+          <a
+            href={enPath}
+            hreflang="en"
+            aria-current={lang === 'en' ? 'page' : undefined}
+            class:list={[
+              'rounded-none px-2.5 py-0.5 no-underline transition-colors',
+              lang === 'en'
+                ? 'bg-tinta text-papel'
+                : 'bg-papel-ficha text-tinta-suave hover:text-tinta',
+            ]}
+          >
+            EN
+          </a>
+        </nav>
+      )}
 
       <h1 class="mt-2 font-display text-3xl font-semibold leading-tight text-tinta sm:text-[2.15rem]">
         {title}

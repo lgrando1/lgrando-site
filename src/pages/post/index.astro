@@ -2,15 +2,15 @@
 import { getCollection } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import PostItem from '../../components/PostItem.astro';
+import { groupPostsForListing } from '../../lib/posts';
 
-const posts = (await getCollection('posts')).sort(
-  (a, b) => b.data.date.getTime() - a.data.date.getTime(),
-);
+const posts = await getCollection('posts');
+const grouped = groupPostsForListing(posts);
 
 const counts = {
-  all: posts.length,
-  'technical-note': posts.filter((p) => p.data.kind === 'technical-note').length,
-  'class-archive': posts.filter((p) => p.data.kind === 'class-archive').length,
+  all: grouped.length,
+  'technical-note': grouped.filter((g) => g.primary.data.kind === 'technical-note').length,
+  'class-archive': grouped.filter((g) => g.primary.data.kind === 'class-archive').length,
 };
 
 const filters = [
@@ -60,6 +60,8 @@ const filters = [
   </div>
 
   <section id="posts-list" class="mt-6" aria-live="polite">
-    {posts.map((entry) => <PostItem entry={entry} />)}
+    {grouped.map((g) => (
+      <PostItem entry={g.primary} ptEntry={g.ptEntry} enEntry={g.enEntry} />
+    ))}
   </section>
 </BaseLayout>

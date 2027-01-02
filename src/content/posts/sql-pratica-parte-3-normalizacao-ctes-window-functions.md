@@ -3,6 +3,7 @@ title: 'Normalização (1FN a 3FN), CTEs e Window Functions no PostgreSQL'
 slug: sql-pratica-parte-3-normalizacao-ctes-window-functions
 date: '2026-12-27'
 lang: pt-BR
+translationKey: sql-pratica-parte-3-normalizacao-ctes-window-functions
 kind: technical-note
 math: false
 featured: false

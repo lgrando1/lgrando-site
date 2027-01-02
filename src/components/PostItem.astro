@@ -1,14 +1,17 @@
 ---
-import type { CollectionEntry } from 'astro:content';
+import type { PostEntry } from '../lib/posts';
 
 interface Props {
-  entry: CollectionEntry<'posts'>;
+  entry: PostEntry;
+  ptEntry?: PostEntry;
+  enEntry?: PostEntry;
   compact?: boolean;
 }
 
-const { entry, compact = false } = Astro.props;
+const { entry, ptEntry, enEntry, compact = false } = Astro.props;
 const { title, slug, date, lang, kind, summary, subtitle } = entry.data;
 
+const hasPair = Boolean(ptEntry && enEntry);
 const langTag = lang === 'pt-BR' ? '[PT]' : '[EN]';
 const kindLabel = kind === 'technical-note' ? 'Technical Note' : 'Class Archive';
 const formattedDate = date.toISOString().slice(0, 10);
@@ -18,7 +21,23 @@ const excerpt = summary || subtitle;
 <article class="border-b border-linha py-4 first:pt-0 last:border-b-0">
   <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1 font-mono text-[11px] uppercase tracking-[0.08em] text-tinta-suave">
     <time datetime={formattedDate}>{formattedDate}</time>
-    <span class="font-medium text-caneta">{langTag}</span>
+    {hasPair && ptEntry && enEntry ? (
+      <span class="inline-flex items-baseline gap-1 font-medium">
+        <a
+          href={`/post/${enEntry.data.slug}/`}
+          hreflang="en"
+          class="text-caneta no-underline hover:underline"
+        >[EN]</a>
+        <span aria-hidden="true">·</span>
+        <a
+          href={`/post/${ptEntry.data.slug}/`}
+          hreflang="pt-BR"
+          class="text-caneta no-underline hover:underline"
+        >[PT]</a>
+      </span>
+    ) : (
+      <span class="font-medium text-caneta">{langTag}</span>
+    )}
     <span>{kindLabel}</span>
   </div>
 

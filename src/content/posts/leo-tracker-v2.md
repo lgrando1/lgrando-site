@@ -3,6 +3,7 @@ title: 'Do Streamlit adormecido ao Astro estático: migrando o Leo-Tracker com u
 slug: leo-tracker-v2
 date: '2026-12-31'
 lang: pt-BR
+translationKey: leo-tracker-v2
 kind: technical-note
 math: false
 featured: false

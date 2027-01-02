@@ -10,6 +10,7 @@ const posts = defineCollection({
     date: z.coerce.date(),
     lastmod: z.coerce.date().optional(),
     lang: z.enum(['pt-BR', 'en']),
+    translationKey: z.string().optional(),
     kind: z.enum(['technical-note', 'class-archive']),
     subtitle: z.string().optional(),
     summary: z.string().optional(),

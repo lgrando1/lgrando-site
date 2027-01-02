@@ -3,6 +3,7 @@ title: Learning Resource Links
 slug: learning-resource-links
 date: '2022-10-23'
 lang: en
+translationKey: links-interessantes-aprendizagem
 kind: technical-note
 math: false
 featured: true

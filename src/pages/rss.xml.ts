@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { getCollection } from 'astro:content';
 import { site } from '../data/site';
+import { groupPostsForListing } from '../lib/posts';
 
 const escapeXml = (value: string): string =>
   String(value ?? '')
@@ -25,10 +26,12 @@ export const GET: APIRoute = async () => {
     getCollection('events'),
   ]);
 
+  const uniquePosts = groupPostsForListing(posts).map((g) => g.primary);
+
   const items: FeedItem[] = [
-    ...posts.map((entry) => ({
+    ...uniquePosts.map((entry) => ({
       title: entry.data.title,
-      link: `${site.url}/post/${entry.id}/`,
+      link: `${site.url}/post/${entry.data.slug}/`,
       date: entry.data.date,
       description: entry.data.summary || entry.data.title,
       category: entry.data.kind === 'class-archive' ? 'Class Archive' : 'Technical Note',

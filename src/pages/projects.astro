@@ -4,6 +4,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import { site } from '../data/site';
 import leoSnapshot from '../data/leo-tracker.json';
 import roadmapData from '../data/roadmap_data.json';
+import { groupPostsForListing } from '../lib/posts';
 
 interface ProjectLink {
   label: string;
@@ -27,6 +28,7 @@ const [publications, posts] = await Promise.all([
   getCollection('publications'),
   getCollection('posts'),
 ]);
+const uniquePostCount = groupPostsForListing(posts).length;
 
 const leoWeeks = leoSnapshot.period.total_weeks;
 const leoCyclingWeeks = leoSnapshot.period.cycling_weeks;
@@ -37,7 +39,7 @@ const roadmapTracks = roadmapData.tracks.length;
 const hostedApplications: ProjectEntry[] = [
   {
     title: 'Leo-Tracker: Longitudinal Physiological & Cycling Dossier',
-    languages: ['PT'],
+    languages: ['PT', 'EN'],
     category: 'Interactive Dashboard',
     period: '2025–2026',
     metrics: `${leoWeeks} weeks tracked · ${leoCyclingWeeks} cycling weeks · ${leoRides} rides`,
@@ -46,7 +48,8 @@ const hostedApplications: ProjectEntry[] = [
     stack: ['Astro (static)', 'Python', 'PostgreSQL (Neon)', 'Intervals.icu API', 'GitHub Actions', 'Apache ECharts'],
     primaryLink: { label: 'Open /leo-tracker/', href: '/leo-tracker/' },
     secondaryLinks: [
-      { label: 'Migration write-up (2026)', href: '/post/leo-tracker-v2/' },
+      { label: 'Migration write-up (2026, EN)', href: '/post/leo-tracker-v2-en/' },
+      { label: 'Migration write-up (PT)', href: '/post/leo-tracker-v2/' },
       { label: 'Original build note', href: '/post/leotracker/' },
       { label: 'Source repository ↗', href: 'https://github.com/lgrando1/leo-tracker', external: true },
     ],
@@ -87,15 +90,16 @@ const researchAndSystems: ProjectEntry[] = [
   },
   {
     title: 'Lattes XML to Static Academic Portfolio Workflow',
-    languages: ['PT'],
+    languages: ['PT', 'EN'],
     category: 'Reproducible Pipeline',
     period: '2026',
     metrics: 'Zero-framework HTML/CSS/JS output',
     description:
       'End-to-end tutorial and reference repository demonstrating how to convert a Brazilian Lattes CV XML export (or PDF/DOCX resume) into a responsive static academic portfolio using AGENTS.md privacy rules, Git checkpoints, Google Antigravity, and free static hosting.',
     stack: ['HTML5', 'CSS3', 'JavaScript', 'Lattes XML', 'Git', 'Vercel'],
-    primaryLink: { label: 'Read tutorial', href: '/post/lattes-antigravity-vercel/' },
+    primaryLink: { label: 'Read tutorial (EN)', href: '/post/lattes-antigravity-vercel-en/' },
     secondaryLinks: [
+      { label: 'Read tutorial (PT)', href: '/post/lattes-antigravity-vercel/' },
       { label: 'Live demo ↗', href: 'https://portfolio-demo-pi-steel.vercel.app/', external: true },
       { label: 'Demo repository ↗', href: 'https://github.com/phdgrando/portfolio-demo', external: true },
     ],
@@ -105,7 +109,7 @@ const researchAndSystems: ProjectEntry[] = [
     languages: ['EN', 'PT'],
     category: 'Web Architecture',
     period: '2026',
-    metrics: `${publications.length} publications · ${posts.length} technical notes`,
+    metrics: `${publications.length} publications · ${uniquePostCount} technical notes`,
     description:
       'This site itself: a static Astro folio with Content Collections, local HTMX partial filtering, scheduled OpenAlex bibliometric updates via GitHub Actions, RSS syndication, JSON-LD metadata, and a print-inspired editorial layout deployed on Cloudflare.',
     stack: ['Astro (static)', 'Tailwind CSS v4', 'HTMX', 'OpenAlex API', 'GitHub Actions', 'Cloudflare'],
@@ -121,16 +125,16 @@ const researchAndSystems: ProjectEntry[] = [
 const teachingLabs: ProjectEntry[] = [
   {
     title: 'Practical SQL Lab Series (MySQL & PostgreSQL)',
-    languages: ['PT'],
+    languages: ['PT', 'EN'],
     category: 'Teaching Lab',
     period: '2024–2026',
     description:
       'Three-part hands-on SQL sequence covering DDL/DML CRUD fundamentals in MySQL, JOINs and NULL edge cases in PostgreSQL, and 1NF–3NF normalization with CTEs and Window Functions verified in DBeaver.',
     stack: ['PostgreSQL', 'MySQL', 'DBeaver', 'SQL'],
-    primaryLink: { label: 'Part 1: CRUD', href: '/post/crud/' },
+    primaryLink: { label: 'Part 1: CRUD (PT)', href: '/post/crud/' },
     secondaryLinks: [
-      { label: 'Part 2: JOINs & NULL', href: '/post/sql-pratica-parte-2-joins-null-postgresql/' },
-      { label: 'Part 3: 3NF, CTEs & Window Functions', href: '/post/sql-pratica-parte-3-normalizacao-ctes-window-functions/' },
+      { label: 'Part 2: JOINs & NULL (EN)', href: '/post/sql-pratica-parte-2-joins-null-postgresql-en/' },
+      { label: 'Part 3: 3NF, CTEs & Window Functions (EN)', href: '/post/sql-pratica-parte-3-normalizacao-ctes-window-functions-en/' },
     ],
   },
   {

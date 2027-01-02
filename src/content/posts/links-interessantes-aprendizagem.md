@@ -3,6 +3,7 @@ title: Recursos para aprendizagem
 slug: links-interessantes-aprendizagem
 date: '2022-10-23'
 lang: pt-BR
+translationKey: links-interessantes-aprendizagem
 kind: technical-note
 math: false
 featured: false

@@ -3,6 +3,7 @@ title: 'Como transformar seu Currículo Lattes em um portfólio gratuito com Goo
 slug: lattes-antigravity-vercel
 date: '2026-12-30'
 lang: pt-BR
+translationKey: lattes-antigravity-vercel
 kind: technical-note
 math: false
 featured: false

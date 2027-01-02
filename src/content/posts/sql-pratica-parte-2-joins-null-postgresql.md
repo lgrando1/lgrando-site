@@ -3,6 +3,7 @@ title: 'SQL na Prática (Parte 2): Do SELECT Básico aos JOINs e Pegadinhas de N
 slug: sql-pratica-parte-2-joins-null-postgresql
 date: '2026-12-24'
 lang: pt-BR
+translationKey: sql-pratica-parte-2-joins-null-postgresql
 kind: technical-note
 math: false
 featured: false
