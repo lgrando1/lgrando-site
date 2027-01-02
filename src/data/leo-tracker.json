@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2027-01-01T11:13:10-03:00",
+  "generated_at": "2027-01-02T09:49:37-03:00",
   "timezone": "America/Sao_Paulo",
   "period": {
     "start_date": "2025-12-30",
@@ -17,7 +17,7 @@
     "week_label": "S53",
     "week_start": "2026-12-27",
     "week_end": "2027-01-02",
-    "days_elapsed": 6
+    "days_elapsed": 7
   },
   "kpis": {
     "weight": {
@@ -25,7 +25,7 @@
       "current_kg": 106.8,
       "delta_kg": -38.19,
       "min_kg": 103.14,
-      "latest_std_kg": 0.78
+      "latest_std_kg": 0.71
     },
     "waist": {
       "initial_cm": 136.0,
@@ -36,9 +36,9 @@
       "is_carried_forward": true
     },
     "fitness": {
-      "ctl": 27.4,
-      "atl": 19.8,
-      "tsb": 7.6,
+      "ctl": 26.7,
+      "atl": 17.2,
+      "tsb": 9.5,
       "readiness_zone": "fresh",
       "total_distance_km": 2022.8,
       "total_duration_h": 117.8,
@@ -1924,30 +1924,30 @@
       "week_start": "2026-12-27",
       "week_end": "2027-01-02",
       "is_partial": true,
-      "days_elapsed": 6,
+      "days_elapsed": 7,
       "anthropometry": {
         "weight_kg": 106.8,
-        "weight_std_kg": 0.78,
-        "weight_samples": 6,
+        "weight_std_kg": 0.71,
+        "weight_samples": 7,
         "weight_delta_kg": 0.21,
         "waist_cm": null,
         "waist_measured": false
       },
       "nutrition": {
-        "kcal_day": 2877,
-        "protein_g_day": 140.5,
-        "carbs_g_day": 276.2,
-        "fat_g_day": 123.6,
-        "protein_g_per_kg": 1.32,
-        "days_logged": 6
+        "kcal_day": 3008,
+        "protein_g_day": 136.3,
+        "carbs_g_day": 298.3,
+        "fat_g_day": 131.2,
+        "protein_g_per_kg": 1.28,
+        "days_logged": 7
       },
       "cycling": {
         "active": true,
         "rides_count": 2,
         "tss": 37,
-        "ctl": 27.4,
-        "atl": 19.8,
-        "tsb": 7.6,
+        "ctl": 26.7,
+        "atl": 17.2,
+        "tsb": 9.5,
         "distance_km": 12.5,
         "duration_h": 0.9,
         "cadence_rpm": 70
